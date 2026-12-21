@@ -34,7 +34,7 @@ interface HomePageProps {
 
 export function HomePage({ onNavigate, onEnrol }: HomePageProps) {
   usePageSeo({
-    title: 'Topper Siksha – Empowering Young Minds',
+    title: 'Topper Shiksha – Empowering Young Minds',
     description:
       'We are a leading skill training institute with interactive teaching methods and skill-focused approach that ensures every student excels in academics and beyond.',
   });

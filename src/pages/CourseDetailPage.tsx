@@ -35,7 +35,7 @@ export function CourseDetailPage({
   onEnrol,
 }: CourseDetailPageProps) {
   usePageSeo({
-    title: `${course.title} (${course.classRange}) – Topper Siksha`,
+    title: `${course.title} (${course.classRange}) – Topper Shiksha`,
     description: `${course.outcomeSummary} View session plan, sample projects, batch timings, and enquiry details.`,
   });
 

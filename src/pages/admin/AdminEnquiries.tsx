@@ -399,7 +399,7 @@ export function AdminEnquiries({ enquiries, onChanged }: AdminEnquiriesProps) {
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <a
                       href={buildWhatsAppUrl(
-                        `Hello ${item.parentName}, thank you for enquiring about ${item.courseTitle} for ${item.childName} (Class ${item.childClass}) at Topper Siksha.`
+                        `Hello ${item.parentName}, thank you for enquiring about ${item.courseTitle} for ${item.childName} (Class ${item.childClass}) at Topper Shiksha.`
                       )}
                       target="_blank"
                       rel="noopener noreferrer"

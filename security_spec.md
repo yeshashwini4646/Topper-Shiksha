@@ -1,4 +1,4 @@
-# Security Spec — Topper Siksha Firebase Rules
+# Security Spec — Topper Shiksha Firebase Rules
 
 ## Data Invariants
 1. **Single Verified Admin**: Only an authenticated user with `request.auth.token.email == 'yeshashwinin50@gmail.com'` AND `request.auth.token.email_verified == true` may perform admin actions in Firestore and Firebase Storage.

@@ -75,8 +75,8 @@ interface AdminPageProps {
 
 export function AdminPage({ onNavigate }: AdminPageProps) {
   usePageSeo({
-    title: 'Admin Dashboard – Topper Siksha',
-    description: 'Authorised admin console for managing Topper Siksha enquiries, registrations, courses, gallery, and testimonials.',
+    title: 'Admin Dashboard – Topper Shiksha',
+    description: 'Authorised admin console for managing Topper Shiksha enquiries, registrations, courses, gallery, and testimonials.',
   });
 
   const { refresh: refreshPublicData } = usePublicData();
@@ -221,7 +221,7 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
             onClick={() => onNavigate('/')}
             className="mt-4 text-sm font-semibold text-primary underline underline-offset-4 min-h-[40px]"
           >
-            Return to Topper Siksha website
+            Return to Topper Shiksha website
           </button>
         </div>
       </div>
@@ -260,7 +260,7 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <span className="font-[var(--font-heading)] text-xl font-bold text-white">
-              Topper Siksha Admin
+              Topper Shiksha Admin
             </span>
             <span className="hidden sm:inline-block text-xs font-semibold px-2.5 py-1 rounded-lg bg-white/15 text-white truncate max-w-[220px]">
               {user.email}

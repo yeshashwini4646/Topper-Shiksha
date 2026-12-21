@@ -58,7 +58,7 @@ export function BrandLogo({ variant, size = 'sm' }: BrandLogoProps) {
             variant === 'light' ? 'text-ink' : 'text-white'
           }`}
         >
-          TOPPER SIKSHA
+          TOPPER SHIKSHA
         </span>
       )}
     </span>

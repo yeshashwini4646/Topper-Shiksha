@@ -62,7 +62,7 @@ export function Footer({ onNavigate }: FooterProps) {
             href="/"
             onClick={(e) => handleLink(e, '/')}
             className="inline-flex items-center justify-center focus-visible:outline-white"
-            aria-label="Topper Siksha Home"
+            aria-label="Topper Shiksha Home"
           >
             <img
               src={SITE_INFO.logoDark}

@@ -86,7 +86,7 @@ export function Header({ currentPath, onNavigate }: HeaderProps) {
             href="/"
             onClick={(e) => handleLinkClick(e, 'home', '/')}
             className="inline-flex items-center min-h-[44px] shrink-0 focus-visible:outline-white"
-            aria-label="Topper Siksha Home"
+            aria-label="Topper Shiksha Home"
           >
             <BrandLogo variant="dark" />
           </a>

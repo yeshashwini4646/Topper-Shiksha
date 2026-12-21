@@ -9,7 +9,7 @@ import {
 } from '../types';
 
 /**
- * SINGLE EDITABLE CONTENT FILE FOR TOPPER SIKSHA
+ * SINGLE EDITABLE CONTENT FILE FOR TOPPER SHIKSHA
  * Replace every marked placeholder ([...], example domain, sample phone number,
  * fee figures, and sample reviews) with verified institute details before launch.
  *
@@ -29,7 +29,7 @@ import {
  */
 
 export const SITE_INFO = {
-  brandName: 'Topper Siksha',
+  brandName: 'Topper Shiksha',
   companyName: 'SmartPath EduTech Private Limited',
   tagline: 'Practical skill courses for curious school students across India.',
   phoneDisplay: '+91 8147242633',
@@ -48,41 +48,41 @@ export const SITE_INFO = {
       label: 'YouTube',
       href: 'https://www.youtube.com/@TOPPERSHIKSHA',
       platform: 'youtube' as const,
-      ariaLabel: 'Visit Topper Siksha on YouTube (opens in a new tab)',
+      ariaLabel: 'Visit Topper Shiksha on YouTube (opens in a new tab)',
     },
     {
       label: 'LinkedIn',
       href: 'https://www.linkedin.com/company/topper-shiksha/',
       platform: 'linkedin' as const,
-      ariaLabel: 'Visit Topper Siksha on LinkedIn (opens in a new tab)',
+      ariaLabel: 'Visit Topper Shiksha on LinkedIn (opens in a new tab)',
     },
     {
       label: 'Facebook',
       href: 'https://www.facebook.com/toppershiksha',
       platform: 'facebook' as const,
-      ariaLabel: 'Visit Topper Siksha on Facebook (opens in a new tab)',
+      ariaLabel: 'Visit Topper Shiksha on Facebook (opens in a new tab)',
     },
     {
       label: 'Instagram',
       href: 'https://www.instagram.com/toppershikshaofficial',
       platform: 'instagram' as const,
-      ariaLabel: 'Visit Topper Siksha on Instagram (opens in a new tab)',
+      ariaLabel: 'Visit Topper Shiksha on Instagram (opens in a new tab)',
     },
     {
       label: 'WhatsApp',
       href: 'https://wa.me/919535801046?text=Hi!%20I%20want%20to%20know%20about%20your%20courses.',
       platform: 'whatsapp' as const,
-      ariaLabel: 'Chat with Topper Siksha on WhatsApp (opens in a new tab)',
+      ariaLabel: 'Chat with Topper Shiksha on WhatsApp (opens in a new tab)',
     },
   ],
   logoLight: '/images/logo2.svg',
   logoDark: '/images/logo-white.svg',
   heroImage: '/images/feature.png',
-  heroImageAlt: 'Topper Siksha students engaged in hands-on skill learning',
+  heroImageAlt: 'Topper Shiksha students engaged in hands-on skill learning',
   certificateImage: '/images/cert.png',
   certificateImageAlt: 'Sample Topper Shiksha course completion certificate',
   summerCampImage: '/images/feature.png',
-  summerCampImageAlt: 'Topper Siksha Summer Camp workshop overview',
+  summerCampImageAlt: 'Topper Shiksha Summer Camp workshop overview',
 };
 
 export const CLASS_OPTIONS = [
@@ -140,7 +140,7 @@ export const WHY_US_POINTS = [
   {
     title: 'Recognised completion certificate',
     description:
-      'Every student who completes the course project earns a printed and digital Topper Siksha certificate documenting the skills they practised.',
+      'Every student who completes the course project earns a printed and digital Topper Shiksha certificate documenting the skills they practised.',
     detail: 'Ready for school portfolios and activity records',
   },
 ];
@@ -192,7 +192,7 @@ export const COURSES: CourseItem[] = [
     overview:
       'Students learn how motors, sensors, and microcontrollers work together by building real tabletop machines. Each class moves calmly from diagram sketching to assembling circuits and writing simple control rules.',
     image: '/images/Robotics.png',
-    imageAlt: 'Topper Siksha Robotics course cover image',
+    imageAlt: 'Topper Shiksha Robotics course cover image',
     accentColor: 'marigold',
     skillsGained: [
       'Circuit reading and safe breadboard wiring',
@@ -275,7 +275,7 @@ export const COURSES: CourseItem[] = [
     overview:
       'Designed to make school science and maths feel tangible. Children observe everyday phenomena — gears, balance, solar power, and air pressure — by building sturdy desktop models and recording results.',
     image: '/images/STEM.png',
-    imageAlt: 'Topper Siksha STEM course cover image',
+    imageAlt: 'Topper Shiksha STEM course cover image',
     accentColor: 'leaf',
     skillsGained: [
       'Observation, hypothesis sketching, and simple measurement',
@@ -353,7 +353,7 @@ export const COURSES: CourseItem[] = [
     overview:
       'Rather than memorising tricks blindly, students practise pattern-based calculation methods that cut down silly mistakes and reduce maths anxiety during regular school exams and Olympiads.',
     image: '/images/Vedic_Maths.png',
-    imageAlt: 'Topper Siksha Vedic Maths course cover image',
+    imageAlt: 'Topper Shiksha Vedic Maths course cover image',
     accentColor: 'coral',
     skillsGained: [
       'Mental addition, subtraction, and complement methods',
@@ -426,7 +426,7 @@ export const COURSES: CourseItem[] = [
     overview:
       'A structured first programming course written for Indian school students. Starting from plain-English flowcharts, learners move into variables, loops, functions, and lists while building useful tools.',
     image: '/images/Python.png',
-    imageAlt: 'Topper Siksha Python Coding course cover image',
+    imageAlt: 'Topper Shiksha Python Coding course cover image',
     accentColor: 'ink',
     skillsGained: [
       'Breaking problems into clear step-by-step algorithms',
@@ -504,7 +504,7 @@ export const COURSES: CourseItem[] = [
     overview:
       'Students combine creativity with clear communication. They practise layout balance, readable typography, vector illustration, and simple frame-by-frame motion for school competitions and presentations.',
     image: '/images/Design.png',
-    imageAlt: 'Topper Siksha Design & Animation course cover image',
+    imageAlt: 'Topper Shiksha Design & Animation course cover image',
     accentColor: 'coral',
     skillsGained: [
       'Colour pairing, alignment, and visual hierarchy basics',
@@ -577,7 +577,7 @@ export const COURSES: CourseItem[] = [
     overview:
       'Students learn how real websites work behind the screen by writing clean HTML structure, responsive CSS layouts, and light JavaScript interactivity — ending with a mobile-friendly site.',
     image: '/images/webdevelopment.png',
-    imageAlt: 'Topper Siksha Web Development course cover image',
+    imageAlt: 'Topper Shiksha Web Development course cover image',
     accentColor: 'leaf',
     skillsGained: [
       'Structuring semantic, accessible web pages with HTML',
@@ -709,10 +709,10 @@ export const GALLERY_ITEMS: GalleryItem[] = [
     id: 'g3',
     type: 'photo',
     title: 'Student classroom activities',
-    caption: 'Real snapshots from Topper Siksha skill sessions.',
+    caption: 'Real snapshots from Topper Shiksha skill sessions.',
     category: 'Classroom',
     src: '/images/gallery%203.png',
-    alt: 'Gallery collage 3 from Topper Siksha student sessions',
+    alt: 'Gallery collage 3 from Topper Shiksha student sessions',
   },
   {
     id: 'g4',
@@ -721,7 +721,7 @@ export const GALLERY_ITEMS: GalleryItem[] = [
     caption: 'Students collaborating and practising hands-on concepts together.',
     category: 'Projects',
     src: '/images/gallery%204.png',
-    alt: 'Gallery collage 4 from Topper Siksha student workshops',
+    alt: 'Gallery collage 4 from Topper Shiksha student workshops',
   },
   {
     id: 'g5',
@@ -730,7 +730,7 @@ export const GALLERY_ITEMS: GalleryItem[] = [
     caption: 'Interactive skill learning led by classroom mentors.',
     category: 'Mentoring',
     src: '/images/gallery%205.png',
-    alt: 'Gallery collage 5 from Topper Siksha mentoring workshops',
+    alt: 'Gallery collage 5 from Topper Shiksha mentoring workshops',
   },
   {
     id: 'g6',
@@ -767,7 +767,7 @@ export const HOME_FAQS: FaqItem[] = [
   {
     question: 'Will my child receive a certificate?',
     answer:
-      'Yes. Students who complete the sessions and present their course project receive a Topper Siksha completion certificate mentioning the course and core skills practised.',
+      'Yes. Students who complete the sessions and present their course project receive a Topper Shiksha completion certificate mentioning the course and core skills practised.',
   },
 ];
 

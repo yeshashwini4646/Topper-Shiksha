@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 @theme {
-  /* Core Topper Siksha shared palette tokens */
+  /* Core Topper Shiksha shared palette tokens */
   --color-ink: #1F1433;
   --color-ink-soft: #4C2A85;
   --color-ink-deep: #150C24;

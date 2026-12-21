@@ -248,7 +248,7 @@ export function EnquiryForm({
     : '';
 
   if (submitted) {
-    const waText = `Hello Topper Siksha, I just submitted an enquiry for ${form.childName.trim()} (Class ${
+    const waText = `Hello Topper Shiksha, I just submitted an enquiry for ${form.childName.trim()} (Class ${
       form.childClass
     }) for ${courseTitle}${selectedCourseAge ? ` (${selectedCourseAge})` : ''}. Preferred batch: ${form.preferredBatchTime}. Parent: ${form.parentName.trim()}.`;
 
@@ -738,7 +738,7 @@ export function EnquiryForm({
                   className="mt-1 h-5 w-5 rounded border-rule accent-primary shrink-0"
                 />
                 <span className="text-sm sm:text-base text-ink leading-snug">
-                  I agree to be contacted by Topper Siksha via phone call or WhatsApp about this enquiry.{' '}
+                  I agree to be contacted by Topper Shiksha via phone call or WhatsApp about this enquiry.{' '}
                   <span className="text-error font-semibold">*</span>
                 </span>
               </label>

@@ -6,9 +6,9 @@ import { usePageSeo } from '../utils/seo';
 
 export function ContactPage() {
   usePageSeo({
-    title: 'Contact Us – Topper Siksha',
+    title: 'Contact Us – Topper Shiksha',
     description:
-      'Call, WhatsApp, email, or visit SmartPath EduTech Private Limited (Topper Siksha) in KR Puram, Bangalore.',
+      'Call, WhatsApp, email, or visit SmartPath EduTech Private Limited (Topper Shiksha) in KR Puram, Bangalore.',
   });
 
   return (

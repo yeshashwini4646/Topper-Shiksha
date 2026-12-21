@@ -12,7 +12,7 @@ interface CoursesPageProps {
 
 export function CoursesPage({ onNavigate, onEnrol }: CoursesPageProps) {
   usePageSeo({
-    title: 'All Courses – Topper Siksha Skill Programs for Students',
+    title: 'All Courses – Topper Shiksha Skill Programs for Students',
     description:
       'Filter skill courses by class and interest: Robotics, STEM, Vedic Maths, Python Coding, Design & Animation, and Web Development.',
   });

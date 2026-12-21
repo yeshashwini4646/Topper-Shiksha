@@ -21,11 +21,11 @@ export function EnrolPage({
 
   usePageSeo({
     title: course
-      ? `Enquire for ${course.title} – Topper Siksha`
-      : 'Enroll or Enquire – Topper Siksha',
+      ? `Enquire for ${course.title} – Topper Shiksha`
+      : 'Enroll or Enquire – Topper Shiksha',
     description: course
       ? `Submit a course-specific enquiry for ${course.title} (${course.classRange}). Receive upcoming batch timings, kit details, and fees.`
-      : 'Submit an enquiry or enrollment request for Topper Siksha skill courses. Receive upcoming batch timings and fee details from our counsellors.',
+      : 'Submit an enquiry or enrollment request for Topper Shiksha skill courses. Receive upcoming batch timings and fee details from our counsellors.',
   });
 
   return (

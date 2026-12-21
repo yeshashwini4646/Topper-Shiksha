@@ -11,7 +11,7 @@ interface SummerCampPageProps {
 
 export function SummerCampPage({ onNavigate, onEnrol }: SummerCampPageProps) {
   usePageSeo({
-    title: 'Summer Camp Workshops – Topper Siksha',
+    title: 'Summer Camp Workshops – Topper Shiksha',
     description:
       'Holiday skill workshops for Classes 3 to 11 combining solar science builds, robotics sprints, Vedic maths games, and digital design.',
   });

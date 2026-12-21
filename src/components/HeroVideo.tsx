@@ -83,7 +83,7 @@ export function HeroVideo() {
         autoPlay={!prefersReducedMotion}
         onPlay={() => setIsPlaying(true)}
         onPause={() => setIsPlaying(false)}
-        aria-label="Topper Siksha students learning hands-on skills"
+        aria-label="Topper Shiksha students learning hands-on skills"
         className="block w-full h-full object-contain"
       />
 
