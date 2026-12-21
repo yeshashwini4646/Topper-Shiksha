@@ -1,0 +1,218 @@
+@import "tailwindcss";
+
+@theme {
+  /* Core Topper Siksha shared palette tokens */
+  --color-ink: #1F1433;
+  --color-ink-soft: #4C2A85;
+  --color-ink-deep: #150C24;
+  --color-ink-muted: #51426B; /* 8.51:1 on #FAF8FF, 7.81:1 on #F2EDFB */
+
+  --color-primary: #4C2A85; /* Primary violet */
+  --color-primary-hover: #3B2069;
+  --color-primary-tint: #F2EDFB;
+  --color-nav: #1F1A4D; /* Deep navy navigation bar */
+
+  --color-button: #FF6B4A; /* Button coral (paired with #1F1433 text = 6.18:1) */
+  --color-button-hover: #F05A38; /* Hover coral (paired with #1F1433 text = 5.16:1) */
+
+  --color-success: #0E8A6D; /* Shared success token */
+  --color-success-dark: #0A6F57; /* Accessible AA dark green for white text (6.13:1) & light bg text (5.82:1) */
+  --color-success-hover: #085A47;
+  --color-success-light: #4ADE80; /* Accessible green icon on black footer */
+  --color-success-tint: #EAF7F3;
+
+  --color-highlight: #FFC93C; /* Highlight gold (6.91:1 on violet, 11.34:1 with #1F1433 text) */
+  --color-highlight-text: #B33A20; /* Accessible warm coral label text on light surfaces (5.63:1) */
+  --color-error: #B42318; /* Accessible inline error text (6.57:1 on white) */
+
+  --color-background: #FAF8FF;
+  --color-surface: #FFFFFF;
+  --color-tint: #F2EDFB;
+  --color-rule: #DDD4EE;
+
+  /* Soft per-course card tints (paired with #1F1433 / #51426B text for WCAG AAA) */
+  --color-course-robotics: #F1FAF4;
+  --color-course-robotics-border: #C9E8D3;
+  --color-course-stem: #F1F5FF;
+  --color-course-stem-border: #CCD9FA;
+  --color-course-vedic: #FFF9E6;
+  --color-course-vedic-border: #F2DF9E;
+  --color-course-python: #ECFAF7;
+  --color-course-python-border: #BEE4DA;
+  --color-course-design: #FFF2EF;
+  --color-course-design-border: #F5CFC6;
+  --color-course-web: #F6F0FF;
+  --color-course-web-border: #DFD0FA;
+
+  --font-heading: "Baloo 2", system-ui, sans-serif;
+  --font-body: "Mukta", system-ui, sans-serif;
+}
+
+:root {
+  --radius-control: 8px;
+  --radius-surface: 16px;
+  --shadow-soft: 0 4px 20px rgba(31, 20, 51, 0.06);
+  --shadow-hover: 0 8px 28px rgba(31, 20, 51, 0.09);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-body);
+    font-size: 16px;
+    background-color: var(--color-background);
+    color: var(--color-ink);
+    scroll-behavior: smooth;
+    overflow-x: clip;
+  }
+
+  body {
+    font-size: 1rem;
+    line-height: 1.6;
+    background-color: var(--color-background);
+    color: var(--color-ink);
+    overflow-x: clip;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-heading);
+    color: var(--color-ink);
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* Unified primary button style used identically across the whole portal */
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: 0.625rem 1.5rem;
+    border-radius: var(--radius-control);
+    background-color: var(--color-button);
+    color: var(--color-ink);
+    font-weight: 700;
+    font-size: 1rem;
+    line-height: 1.25;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 150ms ease, transform 120ms ease;
+  }
+
+  .btn-primary:hover {
+    background-color: var(--color-button-hover);
+  }
+
+  .btn-primary:active {
+    transform: scale(0.98);
+  }
+
+  .btn-primary:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: 0.625rem 1.5rem;
+    border-radius: var(--radius-control);
+    border: 1px solid var(--color-rule);
+    background-color: var(--color-surface);
+    color: var(--color-ink);
+    font-weight: 600;
+    font-size: 1rem;
+    line-height: 1.25;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 150ms ease, transform 120ms ease;
+  }
+
+  .btn-secondary:hover {
+    background-color: var(--color-tint);
+  }
+
+  .btn-secondary:active {
+    transform: scale(0.98);
+  }
+
+  .btn-whatsapp {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: 0.625rem 1.5rem;
+    border-radius: var(--radius-control);
+    background-color: var(--color-success-dark);
+    color: #FFFFFF;
+    font-weight: 700;
+    font-size: 1rem;
+    line-height: 1.25;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 150ms ease, transform 120ms ease;
+  }
+
+  .btn-whatsapp:hover {
+    background-color: var(--color-success-hover);
+  }
+
+  .btn-whatsapp:active {
+    transform: scale(0.98);
+  }
+}
+
+.shadow-soft {
+  box-shadow: var(--shadow-soft);
+}
+
+.shadow-soft-hover {
+  box-shadow: var(--shadow-hover);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes menuSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.menu-open-anim {
+  animation: menuSlideIn 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

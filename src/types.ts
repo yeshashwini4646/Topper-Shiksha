@@ -1,0 +1,167 @@
+export type InterestCategory =
+  | 'Robotics & Electronics'
+  | 'Science & Maths'
+  | 'Coding & Web'
+  | 'Design & Creativity';
+
+export interface SessionModule {
+  sessionNumber: string;
+  title: string;
+  summary: string;
+}
+
+export interface CourseFaq {
+  question: string;
+  answer: string;
+}
+
+export interface CourseItem {
+  id: string;
+  slug: string;
+  title: string;
+  interest: InterestCategory;
+  classRange: string;
+  classes: number[];
+  sessionsLabel: string;
+  sessionCount: number;
+  durationLabel: string;
+  modeLabel: string;
+  feeLabel: string;
+  feeNote: string;
+  outcomeSummary: string;
+  highlightLine: string;
+  overview: string;
+  image?: string;
+  imageAlt?: string;
+  illustrationVariant?: 'vedic' | 'design' | 'web';
+  accentColor: 'marigold' | 'leaf' | 'coral' | 'ink';
+  skillsGained: string[];
+  sessionPlan: SessionModule[];
+  sampleProjects: {
+    title: string;
+    description: string;
+  }[];
+  batchTimings: {
+    label: string;
+    schedule: string;
+    mode: string;
+  }[];
+  faqs: CourseFaq[];
+}
+
+export interface TrustStat {
+  value: string;
+  label: string;
+  note: string;
+}
+
+export interface ReviewItem {
+  id: string;
+  quote: string;
+  author: string;
+  role: string;
+  course: string;
+  city: string;
+  type: 'parent' | 'student';
+  image?: string;
+  imageAlt?: string;
+}
+
+export interface GalleryItem {
+  id: string;
+  type: 'photo' | 'video';
+  title: string;
+  caption: string;
+  category: string;
+  src: string;
+  alt: string;
+  durationLabel?: string;
+  videoUrl?: string;
+}
+
+export interface FaqItem {
+  question: string;
+  answer: string;
+}
+
+export interface SummerCampTrack {
+  id: string;
+  title: string;
+  classRange: string;
+  duration: string;
+  feeLabel: string;
+  outcome: string;
+  linkedCourseSlug: string;
+}
+
+export type EnquiryStatus = 'New' | 'Contacted' | 'Enrolled' | 'Closed';
+export type FeeStatus = 'Pending' | 'Partial' | 'Paid';
+
+export interface ManagedCourse extends CourseItem {
+  hidden: boolean;
+  sortOrder: number;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export interface ManagedGalleryItem extends GalleryItem {
+  storagePath?: string;
+  order: number;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export interface ManagedTestimonial extends ReviewItem {
+  approved: boolean;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export interface ManagedVideo {
+  id: string;
+  title: string;
+  youtubeUrl: string;
+  youtubeId: string;
+  isShort: boolean;
+  order: number;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export interface EnquiryRecord {
+  id: string;
+  childName: string;
+  childClass: string;
+  courseSlug: string;
+  courseTitle: string;
+  parentName: string;
+  phone: string;
+  email: string;
+  preferredBatchTime: string;
+  message: string;
+  consent: boolean;
+  status: EnquiryStatus;
+  notes: string;
+  registrationId?: string;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export interface RegistrationRecord {
+  id: string;
+  enquiryId?: string;
+  childName: string;
+  childClass: string;
+  parentName: string;
+  phone: string;
+  email: string;
+  courseSlug: string;
+  courseTitle: string;
+  batch: string;
+  feeAmount: number;
+  feeStatus: FeeStatus;
+  notes: string;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+

@@ -1,0 +1,287 @@
+import { useState } from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Calendar,
+  Check,
+  ChevronDown,
+  MessageCircle,
+} from 'lucide-react';
+import { buildWhatsAppUrl, HOME_FAQS } from '../data/siteData';
+import { CourseItem } from '../types';
+import { CourseVisual } from '../components/CourseVisual';
+import { getAgeGroupLabel } from '../utils/courseMeta';
+import { getCourseWhatsAppMessage } from '../utils/whatsapp';
+import { usePageSeo } from '../utils/seo';
+
+interface CourseDetailPageProps {
+  course: CourseItem;
+  onNavigate: (path: string) => void;
+  onEnrol: (courseSlug: string) => void;
+}
+
+const COURSE_HERO_TINT: Record<string, string> = {
+  robotics: 'bg-course-robotics border-course-robotics-border',
+  stem: 'bg-course-stem border-course-stem-border',
+  'vedic-maths': 'bg-course-vedic border-course-vedic-border',
+  'python-coding': 'bg-course-python border-course-python-border',
+  'design-animation': 'bg-course-design border-course-design-border',
+  'web-development': 'bg-course-web border-course-web-border',
+};
+
+export function CourseDetailPage({
+  course,
+  onNavigate,
+  onEnrol,
+}: CourseDetailPageProps) {
+  usePageSeo({
+    title: `${course.title} (${course.classRange}) – Topper Siksha`,
+    description: `${course.outcomeSummary} View session plan, sample projects, batch timings, and enquiry details.`,
+  });
+
+  const combinedFaqs = [...course.faqs, HOME_FAQS[4]];
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const heroTint = COURSE_HERO_TINT[course.slug] || 'bg-tint border-rule';
+  const ageGroup = getAgeGroupLabel(course.classes, course.classRange);
+
+  return (
+    <div className="bg-background pb-20 md:pb-0">
+      <section className={`border-b py-12 sm:py-16 ${heroTint}`}>
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8">
+          <button
+            type="button"
+            onClick={() => onNavigate('/courses')}
+            className="inline-flex items-center gap-2 min-h-[44px] text-base font-semibold text-ink-muted hover:text-ink mb-6"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            <span>Back to all courses</span>
+          </button>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+            <div className="lg:col-span-7">
+              <p className="text-base font-semibold text-success-dark tabular-nums">
+                {course.interest} · {course.classRange}
+                {ageGroup ? ` · ${ageGroup}` : ''} · {course.modeLabel}
+              </p>
+              <h1 className="mt-2 text-4xl sm:text-5xl font-bold text-ink leading-tight">
+                {course.title}
+              </h1>
+              <p className="mt-4 text-base sm:text-lg text-ink-muted leading-relaxed max-w-[60ch]">
+                {course.overview}
+              </p>
+
+              <dl className="mt-8 grid grid-cols-2 sm:grid-cols-3 gap-6 border-t border-ink/10 pt-6">
+                <div>
+                  <dt className="text-sm font-medium text-ink-muted">Sessions</dt>
+                  <dd className="mt-1 text-base font-bold text-ink tabular-nums">
+                    {course.sessionsLabel}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-sm font-medium text-ink-muted">Class length</dt>
+                  <dd className="mt-1 text-base font-bold text-ink tabular-nums">
+                    {course.durationLabel}
+                  </dd>
+                </div>
+                <div className="col-span-2 sm:col-span-1">
+                  <dt className="text-sm font-medium text-ink-muted">Mode</dt>
+                  <dd className="mt-1 text-base font-bold text-ink">
+                    {course.modeLabel}
+                  </dd>
+                </div>
+              </dl>
+
+              <div className="mt-8 flex flex-wrap gap-4">
+                <button
+                  type="button"
+                  onClick={() => onEnrol(course.slug)}
+                  className="btn-primary min-h-[48px]"
+                >
+                  <span>Enroll or enquire</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <a
+                  href={buildWhatsAppUrl(getCourseWhatsAppMessage(course.title))}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn-whatsapp min-h-[48px]"
+                >
+                  <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                  <span>WhatsApp</span>
+                </a>
+              </div>
+            </div>
+
+            <div className="lg:col-span-5">
+              <div className="rounded-2xl overflow-hidden border border-ink/10 bg-surface shadow-soft">
+                <CourseVisual course={course} className="aspect-[3/2]" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="py-16">
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+          <div className="lg:col-span-8 space-y-12">
+            <div>
+              <h2 className="text-2xl sm:text-3xl font-bold text-ink">
+                Skills your child will gain
+              </h2>
+              <ul className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {course.skillsGained.map((skill) => (
+                  <li
+                    key={skill}
+                    className="flex items-start gap-4 p-4 rounded-2xl bg-surface border border-rule shadow-soft"
+                  >
+                    <Check
+                      className="h-5 w-5 text-success shrink-0 mt-1"
+                      aria-hidden="true"
+                    />
+                    <span className="text-base text-ink leading-relaxed">
+                      {skill}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div>
+              <h2 className="text-2xl sm:text-3xl font-bold text-ink">
+                Session-by-session plan
+              </h2>
+              <p className="mt-2 text-base text-ink-muted">
+                Sample curriculum outline — exact pacing adapts to the student group.
+              </p>
+              <ol className="mt-6 divide-y divide-rule rounded-2xl bg-surface border border-rule shadow-soft">
+                {course.sessionPlan.map((mod) => (
+                  <li key={mod.sessionNumber} className="p-6 flex flex-col sm:flex-row sm:gap-6">
+                    <span className="text-base font-bold text-highlight-text tabular-nums shrink-0 sm:w-32">
+                      Sessions {mod.sessionNumber}
+                    </span>
+                    <div>
+                      <h3 className="text-lg font-bold text-ink leading-snug">
+                        {mod.title}
+                      </h3>
+                      <p className="mt-2 text-base text-ink-muted leading-relaxed">
+                        {mod.summary}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </div>
+
+            <div>
+              <h2 className="text-2xl sm:text-3xl font-bold text-ink">
+                Sample student projects
+              </h2>
+              <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-6">
+                {course.sampleProjects.map((project) => (
+                  <div
+                    key={project.title}
+                    className="p-6 rounded-2xl bg-tint border border-rule"
+                  >
+                    <h3 className="text-xl font-bold text-ink">
+                      {project.title}
+                    </h3>
+                    <p className="mt-2 text-base text-ink-muted leading-relaxed">
+                      {project.description}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <h2 className="text-2xl sm:text-3xl font-bold text-ink">
+                Course questions
+              </h2>
+              <div className="mt-6 rounded-2xl bg-surface border border-rule divide-y divide-rule shadow-soft">
+                {combinedFaqs.map((faq, idx) => {
+                  const isOpen = openFaq === idx;
+                  return (
+                    <div key={faq.question}>
+                      <button
+                        type="button"
+                        aria-expanded={isOpen}
+                        onClick={() => setOpenFaq(isOpen ? null : idx)}
+                        className="w-full min-h-[60px] px-6 py-4 flex items-center justify-between gap-4 text-left hover:bg-background"
+                      >
+                        <span className="font-[var(--font-heading)] text-lg font-bold text-ink leading-snug">
+                          {faq.question}
+                        </span>
+                        <ChevronDown
+                          className={`h-5 w-5 text-ink-muted shrink-0 transition-transform duration-150 ${
+                            isOpen ? 'rotate-180 text-ink' : ''
+                          }`}
+                          aria-hidden="true"
+                        />
+                      </button>
+                      {isOpen && (
+                        <p className="px-6 pb-6 text-base text-ink-muted leading-relaxed">
+                          {faq.answer}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          <aside className="lg:col-span-4 lg:sticky lg:top-24">
+            <div className="rounded-2xl bg-surface border border-rule p-6 shadow-soft">
+              <p className="text-sm font-semibold text-success-dark tabular-nums">
+                {course.classRange}
+                {ageGroup ? ` · ${ageGroup}` : ''}
+              </p>
+              <p className="mt-1 font-[var(--font-heading)] text-2xl font-bold text-ink leading-tight">
+                {course.title}
+              </p>
+              <p className="mt-1 text-sm text-ink-muted tabular-nums">
+                {course.sessionsLabel} · {course.durationLabel}
+              </p>
+
+              <div className="mt-6 pt-6 border-t border-rule">
+                <h3 className="text-lg font-bold text-ink flex items-center gap-2">
+                  <Calendar className="h-5 w-5 text-success" aria-hidden="true" />
+                  <span>Sample batch timings</span>
+                </h3>
+                <ul className="mt-4 space-y-4">
+                  {course.batchTimings.map((batch) => (
+                    <li key={batch.label} className="text-base">
+                      <p className="font-bold text-ink">{batch.label}</p>
+                      <p className="text-ink-muted">{batch.schedule}</p>
+                      <p className="text-sm text-success-dark font-semibold">{batch.mode}</p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="mt-6 flex flex-col gap-3">
+                <button
+                  type="button"
+                  onClick={() => onEnrol(course.slug)}
+                  className="w-full btn-primary min-h-[48px]"
+                >
+                  <span>Enroll in {course.title}</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <a
+                  href={buildWhatsAppUrl(getCourseWhatsAppMessage(course.title))}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full btn-whatsapp min-h-[48px]"
+                >
+                  <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                  <span>Ask on WhatsApp</span>
+                </a>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+    </div>
+  );
+}
