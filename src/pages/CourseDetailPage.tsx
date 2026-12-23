@@ -3,9 +3,12 @@ import {
   ArrowLeft,
   ArrowRight,
   Calendar,
-  Check,
+  CalendarCheck,
   ChevronDown,
+  Clock,
+  Layers,
   MessageCircle,
+  MonitorSmartphone,
 } from 'lucide-react';
 import { buildWhatsAppUrl, HOME_FAQS } from '../data/siteData';
 import { CourseItem } from '../types';
@@ -18,6 +21,7 @@ interface CourseDetailPageProps {
   course: CourseItem;
   onNavigate: (path: string) => void;
   onEnrol: (courseSlug: string) => void;
+  onBookTrial: (courseSlug: string) => void;
 }
 
 const COURSE_HERO_TINT: Record<string, string> = {
@@ -33,10 +37,11 @@ export function CourseDetailPage({
   course,
   onNavigate,
   onEnrol,
+  onBookTrial,
 }: CourseDetailPageProps) {
   usePageSeo({
     title: `${course.title} (${course.classRange}) – Topper Shiksha`,
-    description: `${course.outcomeSummary} View session plan, sample projects, batch timings, and enquiry details.`,
+    description: `${course.outcomeSummary} View session plan, sample projects, and batch timings.`,
   });
 
   const combinedFaqs = [...course.faqs, HOME_FAQS[4]];
@@ -63,39 +68,56 @@ export function CourseDetailPage({
                 {course.interest} · {course.classRange}
                 {ageGroup ? ` · ${ageGroup}` : ''} · {course.modeLabel}
               </p>
-              <h1 className="mt-2 text-4xl sm:text-5xl font-bold text-ink leading-tight">
+              <h1 className="mt-2 text-4xl sm:text-5xl font-bold text-primary leading-tight">
                 {course.title}
               </h1>
-              <p className="mt-4 text-base sm:text-lg text-ink-muted leading-relaxed max-w-[60ch]">
-                {course.overview}
+              <p className="mt-4 text-base sm:text-lg text-ink-muted leading-relaxed max-w-[56ch] line-clamp-2">
+                {course.outcomeSummary || course.overview}
               </p>
 
               <dl className="mt-8 grid grid-cols-2 sm:grid-cols-3 gap-6 border-t border-ink/10 pt-6">
-                <div>
-                  <dt className="text-sm font-medium text-ink-muted">Sessions</dt>
-                  <dd className="mt-1 text-base font-bold text-ink tabular-nums">
-                    {course.sessionsLabel}
-                  </dd>
+                <div className="flex items-start gap-2.5">
+                  <Layers className="h-5 w-5 text-primary shrink-0 mt-0.5" aria-hidden="true" />
+                  <div>
+                    <dt className="text-sm font-medium text-ink-muted">Sessions</dt>
+                    <dd className="mt-0.5 text-base font-bold text-ink tabular-nums">
+                      {course.sessionsLabel}
+                    </dd>
+                  </div>
                 </div>
-                <div>
-                  <dt className="text-sm font-medium text-ink-muted">Class length</dt>
-                  <dd className="mt-1 text-base font-bold text-ink tabular-nums">
-                    {course.durationLabel}
-                  </dd>
+                <div className="flex items-start gap-2.5">
+                  <Clock className="h-5 w-5 text-primary shrink-0 mt-0.5" aria-hidden="true" />
+                  <div>
+                    <dt className="text-sm font-medium text-ink-muted">Class length</dt>
+                    <dd className="mt-0.5 text-base font-bold text-ink tabular-nums">
+                      {course.durationLabel}
+                    </dd>
+                  </div>
                 </div>
-                <div className="col-span-2 sm:col-span-1">
-                  <dt className="text-sm font-medium text-ink-muted">Mode</dt>
-                  <dd className="mt-1 text-base font-bold text-ink">
-                    {course.modeLabel}
-                  </dd>
+                <div className="col-span-2 sm:col-span-1 flex items-start gap-2.5">
+                  <MonitorSmartphone className="h-5 w-5 text-primary shrink-0 mt-0.5" aria-hidden="true" />
+                  <div>
+                    <dt className="text-sm font-medium text-ink-muted">Mode</dt>
+                    <dd className="mt-0.5 text-base font-bold text-ink">
+                      {course.modeLabel}
+                    </dd>
+                  </div>
                 </div>
               </dl>
 
-              <div className="mt-8 flex flex-wrap gap-4">
+              <div className="mt-8 flex flex-wrap gap-3 sm:gap-4">
+                <button
+                  type="button"
+                  onClick={() => onBookTrial(course.slug)}
+                  className="btn-primary min-h-[48px]"
+                >
+                  <CalendarCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Book a free trial</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => onEnrol(course.slug)}
-                  className="btn-primary min-h-[48px]"
+                  className="btn-secondary min-h-[48px]"
                 >
                   <span>Enroll or enquire</span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -113,7 +135,7 @@ export function CourseDetailPage({
             </div>
 
             <div className="lg:col-span-5">
-              <div className="rounded-2xl overflow-hidden border border-ink/10 bg-surface shadow-soft">
+              <div className="rounded-2xl overflow-hidden border border-rule bg-surface shadow-soft">
                 <CourseVisual course={course} className="aspect-[3/2]" />
               </div>
             </div>
@@ -126,32 +148,10 @@ export function CourseDetailPage({
           <div className="lg:col-span-8 space-y-12">
             <div>
               <h2 className="text-2xl sm:text-3xl font-bold text-ink">
-                Skills your child will gain
-              </h2>
-              <ul className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {course.skillsGained.map((skill) => (
-                  <li
-                    key={skill}
-                    className="flex items-start gap-4 p-4 rounded-2xl bg-surface border border-rule shadow-soft"
-                  >
-                    <Check
-                      className="h-5 w-5 text-success shrink-0 mt-1"
-                      aria-hidden="true"
-                    />
-                    <span className="text-base text-ink leading-relaxed">
-                      {skill}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div>
-              <h2 className="text-2xl sm:text-3xl font-bold text-ink">
                 Session-by-session plan
               </h2>
               <p className="mt-2 text-base text-ink-muted">
-                Sample curriculum outline — exact pacing adapts to the student group.
+                Outline adapts to the student group pace.
               </p>
               <ol className="mt-6 divide-y divide-rule rounded-2xl bg-surface border border-rule shadow-soft">
                 {course.sessionPlan.map((mod) => (
@@ -245,7 +245,7 @@ export function CourseDetailPage({
 
               <div className="mt-6 pt-6 border-t border-rule">
                 <h3 className="text-lg font-bold text-ink flex items-center gap-2">
-                  <Calendar className="h-5 w-5 text-success" aria-hidden="true" />
+                  <Calendar className="h-5 w-5 text-success-dark" aria-hidden="true" />
                   <span>Sample batch timings</span>
                 </h3>
                 <ul className="mt-4 space-y-4">
@@ -262,8 +262,16 @@ export function CourseDetailPage({
               <div className="mt-6 flex flex-col gap-3">
                 <button
                   type="button"
-                  onClick={() => onEnrol(course.slug)}
+                  onClick={() => onBookTrial(course.slug)}
                   className="w-full btn-primary min-h-[48px]"
+                >
+                  <CalendarCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Book a free trial</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onEnrol(course.slug)}
+                  className="w-full btn-secondary min-h-[48px]"
                 >
                   <span>Enroll in {course.title}</span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />

@@ -9,6 +9,8 @@ import {
 import {
   fetchPublicCourses,
   fetchPublicGallery,
+  fetchPublicKits,
+  fetchPublicReviewVideos,
   fetchPublicTestimonials,
   fetchPublicVideos,
 } from '../lib/db';
@@ -16,6 +18,8 @@ import { formatReadableError, isQuotaExceededError } from '../lib/firebase';
 import type {
   ManagedCourse,
   ManagedGalleryItem,
+  ManagedKitItem,
+  ManagedReviewVideo,
   ManagedTestimonial,
   ManagedVideo,
 } from '../types';
@@ -24,7 +28,9 @@ interface PublicDataContextValue {
   courses: ManagedCourse[];
   gallery: ManagedGalleryItem[];
   testimonials: ManagedTestimonial[];
+  reviewVideos: ManagedReviewVideo[];
   videos: ManagedVideo[];
+  kits: ManagedKitItem[];
   loading: boolean;
   error: string | null;
   refresh: () => Promise<void>;
@@ -34,7 +40,9 @@ const PublicDataContext = createContext<PublicDataContextValue>({
   courses: [],
   gallery: [],
   testimonials: [],
+  reviewVideos: [],
   videos: [],
+  kits: [],
   loading: true,
   error: null,
   refresh: async () => {},
@@ -44,7 +52,9 @@ export function PublicDataProvider({ children }: { children: ReactNode }) {
   const [courses, setCourses] = useState<ManagedCourse[]>([]);
   const [gallery, setGallery] = useState<ManagedGalleryItem[]>([]);
   const [testimonials, setTestimonials] = useState<ManagedTestimonial[]>([]);
+  const [reviewVideos, setReviewVideos] = useState<ManagedReviewVideo[]>([]);
   const [videos, setVideos] = useState<ManagedVideo[]>([]);
+  const [kits, setKits] = useState<ManagedKitItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -52,16 +62,21 @@ export function PublicDataProvider({ children }: { children: ReactNode }) {
     setLoading(true);
     setError(null);
     try {
-      const [nextCourses, nextGallery, nextTestimonials, nextVideos] = await Promise.all([
-        fetchPublicCourses(),
-        fetchPublicGallery(),
-        fetchPublicTestimonials(),
-        fetchPublicVideos(),
-      ]);
+      const [nextCourses, nextGallery, nextTestimonials, nextVideos, nextKits, nextReviewVideos] =
+        await Promise.all([
+          fetchPublicCourses(),
+          fetchPublicGallery(),
+          fetchPublicTestimonials(),
+          fetchPublicVideos(),
+          fetchPublicKits(),
+          fetchPublicReviewVideos().catch(() => [] as ManagedReviewVideo[]),
+        ]);
       setCourses(nextCourses);
       setGallery(nextGallery);
       setTestimonials(nextTestimonials);
       setVideos(nextVideos);
+      setKits(nextKits);
+      setReviewVideos(nextReviewVideos);
     } catch (err) {
       setError(
         isQuotaExceededError(err)
@@ -83,7 +98,9 @@ export function PublicDataProvider({ children }: { children: ReactNode }) {
         courses,
         gallery,
         testimonials,
+        reviewVideos,
         videos,
+        kits,
         loading,
         error,
         refresh: loadData,

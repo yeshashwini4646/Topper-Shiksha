@@ -123,7 +123,7 @@ export function AdminOverview({
         >
           <div className="flex items-center justify-between gap-2">
             <p className="text-sm font-semibold text-ink-muted">New enquiries</p>
-            <Inbox className="h-5 w-5 text-highlight-text" aria-hidden="true" />
+            <Inbox className="h-5 w-5 text-accent-text" aria-hidden="true" />
           </div>
           <p className="mt-2 font-[var(--font-heading)] text-4xl font-bold text-ink tabular-nums">
             {newEnquiriesCount}
@@ -140,7 +140,7 @@ export function AdminOverview({
         >
           <div className="flex items-center justify-between gap-2">
             <p className="text-sm font-semibold text-ink-muted">Registrations</p>
-            <ClipboardCheck className="h-5 w-5 text-success" aria-hidden="true" />
+            <ClipboardCheck className="h-5 w-5 text-success-dark" aria-hidden="true" />
           </div>
           <p className="mt-2 font-[var(--font-heading)] text-4xl font-bold text-ink tabular-nums">
             {registrations.length}
@@ -157,7 +157,7 @@ export function AdminOverview({
         >
           <div className="flex items-center justify-between gap-2">
             <p className="text-sm font-semibold text-ink-muted">Visible courses</p>
-            <BookOpen className="h-5 w-5 text-primary" aria-hidden="true" />
+            <BookOpen className="h-5 w-5 text-accent-text" aria-hidden="true" />
           </div>
           <p className="mt-2 font-[var(--font-heading)] text-4xl font-bold text-ink tabular-nums">
             {visibleCoursesCount}
@@ -174,7 +174,7 @@ export function AdminOverview({
         >
           <div className="flex items-center justify-between gap-2">
             <p className="text-sm font-semibold text-ink-muted">Approved reviews</p>
-            <MessageSquareQuote className="h-5 w-5 text-primary" aria-hidden="true" />
+            <MessageSquareQuote className="h-5 w-5 text-accent-text" aria-hidden="true" />
           </div>
           <p className="mt-2 font-[var(--font-heading)] text-4xl font-bold text-ink tabular-nums">
             {approvedTestimonialsCount}
@@ -189,7 +189,7 @@ export function AdminOverview({
       {showStarterImport && (
         <div className="rounded-2xl bg-tint border border-rule p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-4">
-            <Database className="h-6 w-6 text-primary shrink-0 mt-1" aria-hidden="true" />
+            <Database className="h-6 w-6 text-accent-text shrink-0 mt-1" aria-hidden="true" />
             <div>
               <h2 className="text-lg font-bold text-ink">
                 Initialise empty public collections

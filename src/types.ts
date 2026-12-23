@@ -65,6 +65,7 @@ export interface ReviewItem {
   type: 'parent' | 'student';
   image?: string;
   imageAlt?: string;
+  rating?: number;
 }
 
 export interface GalleryItem {
@@ -95,6 +96,7 @@ export interface SummerCampTrack {
 }
 
 export type EnquiryStatus = 'New' | 'Contacted' | 'Enrolled' | 'Closed';
+export type EnquiryType = 'General' | 'Free trial';
 export type FeeStatus = 'Pending' | 'Partial' | 'Paid';
 
 export interface ManagedCourse extends CourseItem {
@@ -128,18 +130,57 @@ export interface ManagedVideo {
   updatedAtMs: number;
 }
 
+export type ReviewVideoLabel = 'Parent' | 'Student';
+
+export interface ManagedReviewVideo {
+  id: string;
+  label: ReviewVideoLabel;
+  name: string;
+  classLabel: string;
+  quote: string;
+  videoUrl: string;
+  videoStoragePath?: string;
+  thumbnailUrl?: string;
+  thumbnailStoragePath?: string;
+  hidden: boolean;
+  sortOrder: number;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export type KitItemKind = 'kit' | 'category';
+
+export interface ManagedKitItem {
+  id: string;
+  kind: KitItemKind;
+  title: string;
+  badge: string;
+  description: string;
+  image?: string;
+  storagePath?: string;
+  imageAlt: string;
+  sampleImages: string[];
+  sampleStoragePaths: string[];
+  hidden: boolean;
+  sortOrder: number;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
 export interface EnquiryRecord {
   id: string;
   childName: string;
   childClass: string;
   courseSlug: string;
   courseTitle: string;
+  kitName?: string;
   parentName: string;
   phone: string;
   email: string;
   preferredBatchTime: string;
   message: string;
   consent: boolean;
+  enquiryType?: EnquiryType;
   status: EnquiryStatus;
   notes: string;
   registrationId?: string;
@@ -164,4 +205,29 @@ export interface RegistrationRecord {
   createdAtMs: number;
   updatedAtMs: number;
 }
+
+export type SchoolBoard = 'CBSE' | 'ICSE' | 'State' | 'Other';
+export type SchoolRegistrationStatus = 'New' | 'Contacted' | 'Confirmed' | 'Rejected';
+
+export interface SchoolRegistrationRecord {
+  id: string;
+  schoolName: string;
+  board: SchoolBoard;
+  address: string;
+  city: string;
+  pincode: string;
+  contactName: string;
+  designation: string;
+  phone: string;
+  email: string;
+  studentCount: number;
+  classes: number[];
+  programs: string[];
+  message: string;
+  status: SchoolRegistrationStatus;
+  notes: string;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
 

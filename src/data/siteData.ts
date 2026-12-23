@@ -42,6 +42,8 @@ export const SITE_INFO = {
   emailHref: 'mailto:toppershiksha@gmail.com',
   addressLine: '224, 3rd floor, Ranka Junction, KR Puram, Bangalore',
   addressMapsUrl: 'https://maps.app.goo.gl/Ebww5Tp8LaGhjLUSA',
+  // Paste your exact Google Business Profile / Google Reviews link here:
+  googleReviewsUrl: '',
   officeHours: 'Mon – Sat, 9:30 AM – 6:30 PM IST',
   socialLinks: [
     {
@@ -75,9 +77,9 @@ export const SITE_INFO = {
       ariaLabel: 'Chat with Topper Shiksha on WhatsApp (opens in a new tab)',
     },
   ],
-  logoLight: '/images/logo2.svg',
+  logoLight: '/assets/aistudio/topper_shiksha_logo._f597dcac.jfif',
   logoDark: '/images/logo-white.svg',
-  heroImage: '/images/feature.png',
+  heroImage: '/images/hero-poster.jpg',
   heroImageAlt: 'Topper Shiksha students engaged in hands-on skill learning',
   certificateImage: '/images/cert.png',
   certificateImageAlt: 'Sample Topper Shiksha course completion certificate',

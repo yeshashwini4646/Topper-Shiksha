@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { PublicDataProvider, usePublicData } from './contexts/PublicDataContext';
 import { Header } from './components/Header';
@@ -11,12 +11,40 @@ import { Footer } from './components/Footer';
 import { MobileBottomBar } from './components/MobileBottomBar';
 import { FloatingWhatsAppButton } from './components/FloatingWhatsAppButton';
 import { HomePage } from './pages/HomePage';
-import { CoursesPage } from './pages/CoursesPage';
-import { CourseDetailPage } from './pages/CourseDetailPage';
-import { EnrolPage } from './pages/EnrolPage';
-import { SummerCampPage } from './pages/SummerCampPage';
-import { ContactPage } from './pages/ContactPage';
-import { AdminPage } from './pages/AdminPage';
+import { isSchoolPartnershipCourse } from './utils/courseMeta';
+
+const CoursesPage = lazy(() =>
+  import('./pages/CoursesPage').then((m) => ({ default: m.CoursesPage }))
+);
+const CourseDetailPage = lazy(() =>
+  import('./pages/CourseDetailPage').then((m) => ({ default: m.CourseDetailPage }))
+);
+const EnrolPage = lazy(() =>
+  import('./pages/EnrolPage').then((m) => ({ default: m.EnrolPage }))
+);
+const SchoolRegistrationPage = lazy(() =>
+  import('./pages/SchoolRegistrationPage').then((m) => ({ default: m.SchoolRegistrationPage }))
+);
+const SchoolLoginPage = lazy(() =>
+  import('./pages/SchoolLoginPage').then((m) => ({ default: m.SchoolLoginPage }))
+);
+const SummerCampPage = lazy(() =>
+  import('./pages/SummerCampPage').then((m) => ({ default: m.SummerCampPage }))
+);
+const ContactPage = lazy(() =>
+  import('./pages/ContactPage').then((m) => ({ default: m.ContactPage }))
+);
+const AdminPage = lazy(() =>
+  import('./pages/AdminPage').then((m) => ({ default: m.AdminPage }))
+);
+
+function PageLoadingFallback({ label = 'Loading page...' }: { label?: string }) {
+  return (
+    <div className="min-h-[60vh] flex items-center justify-center p-8 text-ink-muted">
+      {label}
+    </div>
+  );
+}
 
 interface RouteState {
   pathname: string;
@@ -43,17 +71,30 @@ function AppRouter() {
   }, []);
 
   const navigate = useCallback((path: string, hash?: string) => {
-    const url = hash ? `${path}#${hash}` : path;
+    let targetPath = path;
+    const [rawPathname] = path.split('?');
+    if (rawPathname.startsWith('/courses/')) {
+      const targetSlug = rawPathname.replace('/courses/', '').replace(/\/$/, '');
+      const targetCourse = courses.find((c) => c.slug === targetSlug);
+      if (
+        isSchoolPartnershipCourse(targetCourse) ||
+        isSchoolPartnershipCourse({ slug: targetSlug })
+      ) {
+        targetPath = '/school-registration';
+      }
+    }
+
+    const url = hash && targetPath === path ? `${targetPath}#${hash}` : targetPath;
     if (window.location.pathname + window.location.search + window.location.hash !== url) {
       window.history.pushState({}, '', url);
     }
-    const [nextPathname, nextSearchPart] = path.split('?');
+    const [nextPathname, nextSearchPart] = targetPath.split('?');
     setRoute({
       pathname: nextPathname || '/',
       search: nextSearchPart ? `?${nextSearchPart}` : '',
     });
 
-    if (hash) {
+    if (hash && targetPath === path) {
       window.requestAnimationFrame(() => {
         setTimeout(() => {
           const el = document.getElementById(hash);
@@ -65,23 +106,30 @@ function AppRouter() {
     } else {
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
-  }, []);
+  }, [courses]);
 
   const handleEnrol = useCallback(
-    (courseSlug?: string, childClass?: string) => {
+    (courseSlug?: string, childClass?: string, type?: 'free-trial', kitName?: string) => {
+      if (courseSlug) {
+        const targetCourse = courses.find((c) => c.slug === courseSlug);
+        if (
+          isSchoolPartnershipCourse(targetCourse) ||
+          isSchoolPartnershipCourse({ slug: courseSlug })
+        ) {
+          navigate('/school-registration');
+          return;
+        }
+      }
       const params = new URLSearchParams();
+      if (type === 'free-trial') params.set('type', 'free-trial');
       if (courseSlug) params.set('course', courseSlug);
       if (childClass) params.set('class', childClass);
+      if (kitName) params.set('kit', kitName);
       const qs = params.toString();
       navigate(qs ? `/enroll?${qs}` : '/enroll');
     },
-    [navigate]
+    [courses, navigate]
   );
-
-  // Admin dashboard route uses its own dedicated layout and auth gate
-  if (route.pathname === '/admin' || route.pathname === '/admin/') {
-    return <AdminPage onNavigate={navigate} />;
-  }
 
   const courseSlugMatch = route.pathname.startsWith('/courses/')
     ? route.pathname.replace('/courses/', '').replace(/\/$/, '')
@@ -93,9 +141,67 @@ function AppRouter() {
   const searchParams = new URLSearchParams(route.search);
   const preselectedCourseSlug = searchParams.get('course') || undefined;
   const preselectedClass = searchParams.get('class') || undefined;
+  const preselectedKitName = searchParams.get('kit') || undefined;
+  const enquiryTypeParam =
+    searchParams.get('type') === 'free-trial' ? 'Free trial' : 'General';
+
+  const handleBookTrial = useCallback(
+    (courseSlug?: string) => {
+      handleEnrol(courseSlug || activeCourse?.slug || undefined, undefined, 'free-trial');
+    },
+    [handleEnrol, activeCourse?.slug]
+  );
+
+  const handleEnquireKit = useCallback(
+    (kitName: string) => {
+      handleEnrol('robotics-kit', undefined, undefined, kitName);
+    },
+    [handleEnrol]
+  );
+
+  useEffect(() => {
+    if (activeCourse && isSchoolPartnershipCourse(activeCourse)) {
+      window.history.replaceState({}, '', '/school-registration');
+      setRoute({ pathname: '/school-registration', search: '' });
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    } else if (
+      (route.pathname === '/enroll' || route.pathname === '/enrol') &&
+      preselectedCourseSlug
+    ) {
+      const targetCourse = courses.find((c) => c.slug === preselectedCourseSlug);
+      if (
+        isSchoolPartnershipCourse(targetCourse) ||
+        isSchoolPartnershipCourse({ slug: preselectedCourseSlug })
+      ) {
+        window.history.replaceState({}, '', '/school-registration');
+        setRoute({ pathname: '/school-registration', search: '' });
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
+    }
+  }, [activeCourse, courses, preselectedCourseSlug, route.pathname]);
+
+  // Admin dashboard route uses its own dedicated layout and auth gate
+  if (route.pathname === '/admin' || route.pathname === '/admin/') {
+    return (
+      <Suspense fallback={<PageLoadingFallback label="Loading admin dashboard..." />}>
+        <AdminPage onNavigate={navigate} />
+      </Suspense>
+    );
+  }
+
+  // School portal login & read-only dashboard uses its own dedicated layout separate from admin
+  if (route.pathname === '/school-login' || route.pathname === '/school-login/') {
+    return (
+      <Suspense fallback={<PageLoadingFallback label="Loading school portal..." />}>
+        <SchoolLoginPage onNavigate={navigate} />
+      </Suspense>
+    );
+  }
 
   let pageContent: React.ReactNode;
-  if (route.pathname === '/courses') {
+  if (route.pathname === '/school-registration' || route.pathname === '/school-registration/') {
+    pageContent = <SchoolRegistrationPage onNavigate={navigate} />;
+  } else if (route.pathname === '/courses') {
     pageContent = <CoursesPage onNavigate={navigate} onEnrol={handleEnrol} />;
   } else if (courseSlugMatch) {
     if (loading) {
@@ -104,12 +210,15 @@ function AppRouter() {
           Loading course details...
         </div>
       );
+    } else if (activeCourse && isSchoolPartnershipCourse(activeCourse)) {
+      pageContent = <SchoolRegistrationPage onNavigate={navigate} />;
     } else if (activeCourse) {
       pageContent = (
         <CourseDetailPage
           course={activeCourse}
           onNavigate={navigate}
           onEnrol={handleEnrol}
+          onBookTrial={handleBookTrial}
         />
       );
     } else {
@@ -136,6 +245,8 @@ function AppRouter() {
       <EnrolPage
         preselectedCourseSlug={preselectedCourseSlug}
         preselectedClass={preselectedClass}
+        preselectedKitName={preselectedKitName}
+        enquiryType={enquiryTypeParam}
         onNavigate={navigate}
       />
     );
@@ -144,14 +255,23 @@ function AppRouter() {
   } else if (route.pathname === '/contact') {
     pageContent = <ContactPage />;
   } else {
-    pageContent = <HomePage onNavigate={navigate} onEnrol={handleEnrol} />;
+    pageContent = (
+      <HomePage
+        onNavigate={navigate}
+        onEnrol={handleEnrol}
+        onBookTrial={handleBookTrial}
+        onEnquireKit={handleEnquireKit}
+      />
+    );
   }
 
   return (
     <div className="min-h-screen flex flex-col bg-background text-ink">
-      <Header currentPath={route.pathname} onNavigate={navigate} />
+      <Header currentPath={route.pathname} onNavigate={navigate} onBookTrial={() => handleBookTrial()} />
       <main id="main-content" className="flex-1">
-        {pageContent}
+        <Suspense fallback={<PageLoadingFallback />}>
+          {pageContent}
+        </Suspense>
       </main>
       <Footer onNavigate={navigate} />
       <FloatingWhatsAppButton currentPath={route.pathname} activeCourse={activeCourse} />

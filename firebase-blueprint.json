@@ -252,6 +252,9 @@
           "type": "string",
           "maxLength": 200
         },
+        "rating": {
+          "type": "number"
+        },
         "approved": {
           "type": "boolean"
         },
@@ -302,6 +305,11 @@
           "minLength": 2,
           "maxLength": 120
         },
+        "kitName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional robotics kit or category tile name when enquiring from the kit showcase."
+        },
         "parentName": {
           "type": "string",
           "minLength": 2,
@@ -328,6 +336,11 @@
         },
         "consent": {
           "type": "boolean"
+        },
+        "enquiryType": {
+          "type": "string",
+          "enum": ["General", "Free trial"],
+          "description": "Tags whether the submission is a Free trial booking or a General enquiry."
         },
         "status": {
           "type": "string",
@@ -499,6 +512,249 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "KitItem": {
+      "title": "KitItem",
+      "description": "Robotics kit card or category tile displayed on the home page. Public reads visible items only; admin full CRUD.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["kit", "category"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "badge": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "image": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "storagePath": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "imageAlt": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "sampleImages": {
+          "type": "array",
+          "maxItems": 6,
+          "items": { "type": "string" }
+        },
+        "sampleStoragePaths": {
+          "type": "array",
+          "maxItems": 6,
+          "items": { "type": "string" }
+        },
+        "hidden": {
+          "type": "boolean"
+        },
+        "sortOrder": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "kind",
+        "title",
+        "badge",
+        "description",
+        "imageAlt",
+        "sampleImages",
+        "hidden",
+        "sortOrder",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SchoolRegistration": {
+      "title": "SchoolRegistration",
+      "description": "School partnership registration submission. Write-only for public visitors; read/update/delete strictly for admin.",
+      "type": "object",
+      "properties": {
+        "schoolName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 150
+        },
+        "board": {
+          "type": "string",
+          "enum": ["CBSE", "ICSE", "State", "Other"]
+        },
+        "address": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 400
+        },
+        "city": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "pincode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[1-9][0-9]{5}$"
+        },
+        "contactName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "designation": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[6-9][0-9]{9}$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 160,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+        },
+        "studentCount": {
+          "type": "number"
+        },
+        "classes": {
+          "type": "array",
+          "description": "Selected class numbers (1-12), 1 to 12 items."
+        },
+        "programs": {
+          "type": "array",
+          "description": "Selected course/program titles, 1 to 20 items."
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["New", "Contacted", "Confirmed", "Rejected"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "schoolName",
+        "board",
+        "address",
+        "city",
+        "pincode",
+        "contactName",
+        "designation",
+        "phone",
+        "email",
+        "studentCount",
+        "classes",
+        "programs",
+        "message",
+        "status",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ReviewVideo": {
+      "title": "ReviewVideo",
+      "description": "Parent or student video testimonial card shown on the home page reviews section. Public reads visible items only; admin full CRUD.",
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string",
+          "enum": ["Parent", "Student"]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "classLabel": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "quote": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "videoUrl": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 1000
+        },
+        "videoStoragePath": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "thumbnailUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "thumbnailStoragePath": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "hidden": {
+          "type": "boolean"
+        },
+        "sortOrder": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "label",
+        "name",
+        "classLabel",
+        "quote",
+        "videoUrl",
+        "thumbnailUrl",
+        "hidden",
+        "sortOrder",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -525,6 +781,18 @@
     "/videos/{videoDocId}": {
       "schema": { "$ref": "#/entities/Video" },
       "description": "Publicly readable YouTube videos ordered by order field; admin-only write."
+    },
+    "/kits/{kitId}": {
+      "schema": { "$ref": "#/entities/KitItem" },
+      "description": "Publicly readable visible robotics kits and category tiles (hidden == false); admin full CRUD."
+    },
+    "/schoolRegistrations/{registrationId}": {
+      "schema": { "$ref": "#/entities/SchoolRegistration" },
+      "description": "Write-only for public school registrations; verified school may read only its own Confirmed record; admin full read/update/delete."
+    },
+    "/reviewVideos/{reviewVideoId}": {
+      "schema": { "$ref": "#/entities/ReviewVideo" },
+      "description": "Publicly readable visible review video cards (hidden == false); admin full CRUD."
     }
   }
 }

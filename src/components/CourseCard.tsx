@@ -1,4 +1,4 @@
-import { ArrowRight, Check, MessageCircle } from 'lucide-react';
+import { ArrowRight, MessageCircle } from 'lucide-react';
 import { buildWhatsAppUrl } from '../data/siteData';
 import { CourseItem } from '../types';
 import { getAgeGroupLabel } from '../utils/courseMeta';
@@ -23,19 +23,13 @@ const COURSE_TINT_CLASSES: Record<string, string> = {
 export function CourseCard({ course, onViewDetails, onEnquire }: CourseCardProps) {
   const tintClasses = COURSE_TINT_CLASSES[course.slug] || 'bg-surface border-rule';
   const ageGroup = getAgeGroupLabel(course.classes, course.classRange);
-  const descriptionText = course.overview?.trim() || course.outcomeSummary;
-  const outcomes =
-    course.skillsGained && course.skillsGained.length > 0
-      ? course.skillsGained.slice(0, 3)
-      : course.outcomeSummary
-      ? [course.outcomeSummary]
-      : [];
+  const descriptionText = course.outcomeSummary?.trim() || course.overview?.trim() || '';
 
   const whatsappInquiryText = getCourseWhatsAppMessage(course.title);
 
   return (
     <article
-      className={`group h-full flex flex-col rounded-2xl border overflow-hidden shadow-soft transition-all duration-200 hover:-translate-y-0.5 hover:shadow-soft-hover ${tintClasses}`}
+      className={`group h-full flex flex-col rounded-2xl border overflow-hidden shadow-soft transition-all duration-300 hover:-translate-y-1.5 hover:border-primary/50 hover:shadow-soft-hover motion-reduce:hover:translate-y-0 ${tintClasses}`}
     >
       <button
         type="button"
@@ -43,8 +37,8 @@ export function CourseCard({ course, onViewDetails, onEnquire }: CourseCardProps
         className="block w-full text-left overflow-hidden bg-surface focus-visible:outline-offset-[-2px]"
         aria-label={`View ${course.title} course details`}
       >
-        <div className="transition-transform duration-200 group-hover:scale-[1.02]">
-          <CourseVisual course={course} className="aspect-[3/2]" />
+        <div className="transition-transform duration-300 ease-out group-hover:scale-[1.06] motion-reduce:group-hover:scale-100">
+          <CourseVisual course={course} className="aspect-[4/3]" />
         </div>
       </button>
 
@@ -60,11 +54,11 @@ export function CourseCard({ course, onViewDetails, onEnquire }: CourseCardProps
           )}
         </p>
 
-        <h3 className="mt-2 text-2xl font-bold text-ink leading-snug">
+        <h3 className="mt-2 text-2xl font-bold text-primary leading-snug">
           <button
             type="button"
             onClick={() => onViewDetails(course.slug)}
-            className="text-left hover:text-ink-soft transition-colors"
+            className="text-left hover:text-primary-hover transition-colors cursor-pointer"
           >
             {course.title}
           </button>
@@ -80,32 +74,11 @@ export function CourseCard({ course, onViewDetails, onEnquire }: CourseCardProps
           )}
         </p>
 
-        {/* Course description */}
+        {/* Short 2-line course description */}
         {descriptionText && (
-          <p className="mt-3 text-sm sm:text-[15px] text-ink-muted leading-relaxed line-clamp-3">
+          <p className="mt-3 text-sm sm:text-[15px] text-ink-muted leading-relaxed line-clamp-2 flex-1">
             {descriptionText}
           </p>
-        )}
-
-        {/* Learning outcomes */}
-        {outcomes.length > 0 && (
-          <div className="mt-4 pt-4 border-t border-ink/10 flex-1">
-            <p className="text-xs font-bold text-ink mb-2">Learning outcomes</p>
-            <ul className="space-y-1.5">
-              {outcomes.map((outcome) => (
-                <li
-                  key={outcome}
-                  className="flex items-start gap-2 text-sm text-ink leading-snug"
-                >
-                  <Check
-                    className="h-4 w-4 text-success-dark shrink-0 mt-0.5"
-                    aria-hidden="true"
-                  />
-                  <span>{outcome}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
         )}
 
         {/* Course-specific actions */}
@@ -114,7 +87,7 @@ export function CourseCard({ course, onViewDetails, onEnquire }: CourseCardProps
             type="button"
             onClick={() => onEnquire(course.slug)}
             aria-label={`Enquire about ${course.title}`}
-            className="btn-primary w-full min-h-[44px] px-4 text-sm sm:text-[15px]"
+            className="btn-primary w-full min-h-[44px] px-4 text-xs sm:text-[13px]"
           >
             <span className="truncate">Enquire for {course.title}</span>
           </button>
@@ -124,7 +97,7 @@ export function CourseCard({ course, onViewDetails, onEnquire }: CourseCardProps
               type="button"
               onClick={() => onViewDetails(course.slug)}
               aria-label={`View details for ${course.title}`}
-              className="btn-secondary flex-1 min-h-[44px] px-4 text-sm sm:text-[15px]"
+              className="btn-secondary flex-1 min-h-[44px] px-3.5 text-xs sm:text-[13px]"
             >
               <span>View Details</span>
               <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -136,7 +109,7 @@ export function CourseCard({ course, onViewDetails, onEnquire }: CourseCardProps
               rel="noopener noreferrer"
               aria-label={`Ask about ${course.title} on WhatsApp (opens in a new tab)`}
               title={`WhatsApp enquiry for ${course.title}`}
-              className="btn-whatsapp min-h-[44px] min-w-[44px] px-3 shrink-0"
+              className="btn-whatsapp h-[44px] w-[44px] min-h-[44px] min-w-[44px] p-0 shrink-0"
             >
               <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
             </a>

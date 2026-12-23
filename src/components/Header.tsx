@@ -5,27 +5,39 @@ import { BrandLogo } from './BrandLogo';
 interface HeaderProps {
   currentPath: string;
   onNavigate: (path: string, hash?: string) => void;
+  onBookTrial: () => void;
 }
 
-type NavKey = 'home' | 'enroll' | 'courses' | 'why-us' | 'reviews' | 'gallery';
+type NavKey =
+  | 'home'
+  | 'enroll'
+  | 'classes'
+  | 'courses'
+  | 'why-us'
+  | 'reviews'
+  | 'gallery'
+  | 'schools';
 
 const NAV_ITEMS: { key: NavKey; label: string; path: string; hash?: string }[] = [
   { key: 'home', label: 'Home', path: '/' },
   { key: 'enroll', label: 'Enroll', path: '/enroll' },
+  { key: 'classes', label: 'Classes', path: '/', hash: 'classes' },
   { key: 'courses', label: 'Courses', path: '/', hash: 'courses' },
   { key: 'why-us', label: 'Why us', path: '/', hash: 'why-us' },
   { key: 'reviews', label: 'Reviews', path: '/', hash: 'reviews' },
   { key: 'gallery', label: 'Gallery', path: '/', hash: 'gallery' },
+  { key: 'schools', label: 'For Schools', path: '/school-registration' },
 ];
 
 const HOME_SECTION_IDS: { id: string; key: NavKey }[] = [
+  { id: 'classes', key: 'classes' },
   { id: 'courses', key: 'courses' },
   { id: 'why-us', key: 'why-us' },
   { id: 'reviews', key: 'reviews' },
   { id: 'gallery', key: 'gallery' },
 ];
 
-export function Header({ currentPath, onNavigate }: HeaderProps) {
+export function Header({ currentPath, onNavigate, onBookTrial }: HeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeSection, setActiveSection] = useState<NavKey>('home');
 
@@ -54,6 +66,8 @@ export function Header({ currentPath, onNavigate }: HeaderProps) {
   const resolvedActive: NavKey | null =
     currentPath === '/enroll' || currentPath === '/enrol'
       ? 'enroll'
+      : currentPath === '/school-registration' || currentPath === '/school-registration/'
+      ? 'schools'
       : currentPath.startsWith('/courses')
       ? 'courses'
       : currentPath === '/'
@@ -77,24 +91,34 @@ export function Header({ currentPath, onNavigate }: HeaderProps) {
     }
   };
 
+  const handleTrialClick = () => {
+    setMenuOpen(false);
+    onBookTrial();
+  };
+
+  const handleRegisterClick = () => {
+    setMenuOpen(false);
+    onNavigate('/enroll');
+  };
+
   return (
-    <header className="sticky top-0 z-40 bg-nav text-white border-b border-white/15">
-      <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 h-16 lg:h-[72px] flex items-center justify-between lg:grid lg:grid-cols-[1fr_auto_1fr] gap-4">
-        {/* Untouched white logo anchored left on #1F1A4D deep navy bar */}
-        <div className="flex items-center justify-start">
+    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md text-ink border-b border-rule shadow-[0_2px_12px_rgba(29,95,209,0.06)]">
+      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 h-16 lg:h-[72px] flex items-center justify-between gap-2.5 lg:gap-4">
+        {/* Dark-text logo anchored left on light header */}
+        <div className="flex items-center justify-start shrink-0">
           <a
             href="/"
             onClick={(e) => handleLinkClick(e, 'home', '/')}
-            className="inline-flex items-center min-h-[44px] shrink-0 focus-visible:outline-white"
+            className="inline-flex items-center min-h-[44px] shrink-0 focus-visible:outline-primary"
             aria-label="Topper Shiksha Home"
           >
-            <BrandLogo variant="dark" />
+            <BrandLogo variant="light" />
           </a>
         </div>
 
-        {/* Centred bold white links in exact order: Home, Enroll, Courses, Why us, Reviews, Gallery */}
+        {/* Centred bold links */}
         <nav
-          className="hidden lg:flex items-center justify-center gap-7"
+          className="hidden lg:flex items-center justify-center gap-3 xl:gap-5"
           aria-label="Primary navigation"
         >
           {NAV_ITEMS.map((item) => {
@@ -105,10 +129,10 @@ export function Header({ currentPath, onNavigate }: HeaderProps) {
                 href={item.hash ? `/#${item.hash}` : item.path}
                 onClick={(e) => handleLinkClick(e, item.key, item.path, item.hash)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`text-base font-bold whitespace-nowrap shrink-0 py-2 border-b-2 transition-colors duration-150 focus-visible:outline-white ${
+                className={`text-[13px] xl:text-[15px] font-bold whitespace-nowrap shrink-0 py-2 border-b-2 transition-colors duration-150 focus-visible:outline-primary ${
                   isActive
-                    ? 'text-highlight border-highlight'
-                    : 'text-white border-transparent hover:text-highlight/90 hover:border-white/40'
+                    ? 'text-primary border-primary'
+                    : 'text-ink border-transparent hover:text-primary hover:border-rule'
                 }`}
               >
                 {item.label}
@@ -117,12 +141,37 @@ export function Header({ currentPath, onNavigate }: HeaderProps) {
           })}
         </nav>
 
-        {/* Right balancer on desktop + Hamburger menu toggle on mobile */}
-        <div className="flex items-center justify-end">
+        {/* Right CTAs on desktop/tablet + compact Free trial button & Hamburger toggle on mobile */}
+        <div className="flex items-center justify-end gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={handleRegisterClick}
+            className="hidden sm:inline-flex btn-secondary min-h-[40px] lg:min-h-[42px] px-4 lg:px-5 text-xs shrink-0"
+          >
+            Register
+          </button>
+
+          <button
+            type="button"
+            onClick={handleTrialClick}
+            className="hidden lg:inline-flex btn-primary min-h-[42px] px-5 text-xs xl:text-[13px] shrink-0"
+          >
+            Book a free trial
+          </button>
+
+          <button
+            type="button"
+            onClick={handleTrialClick}
+            className="lg:hidden btn-primary min-h-[38px] px-3.5 text-[11px] sm:text-xs shrink-0"
+          >
+            <span className="sm:hidden">Free trial</span>
+            <span className="hidden sm:inline">Book a free trial</span>
+          </button>
+
           <button
             type="button"
             onClick={() => setMenuOpen((prev) => !prev)}
-            className="lg:hidden inline-flex items-center justify-center h-11 w-11 rounded-lg text-white hover:bg-white/10 active:scale-[0.96] transition-all duration-150 focus-visible:outline-white"
+            className="lg:hidden inline-flex items-center justify-center h-11 w-11 rounded-lg text-ink hover:bg-tint border border-transparent hover:border-rule active:scale-[0.96] transition-all duration-150 focus-visible:outline-primary"
             aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={menuOpen}
             aria-controls="mobile-nav-drawer"
@@ -136,7 +185,7 @@ export function Header({ currentPath, onNavigate }: HeaderProps) {
         <nav
           id="mobile-nav-drawer"
           aria-label="Mobile navigation"
-          className="lg:hidden menu-open-anim border-t border-white/15 bg-nav px-4 py-3 shadow-soft"
+          className="lg:hidden menu-open-anim border-t border-rule bg-nav px-4 py-3 shadow-soft"
         >
           <div className="flex flex-col">
             {NAV_ITEMS.map((item) => {
@@ -147,16 +196,33 @@ export function Header({ currentPath, onNavigate }: HeaderProps) {
                   href={item.hash ? `/#${item.hash}` : item.path}
                   onClick={(e) => handleLinkClick(e, item.key, item.path, item.hash)}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`flex items-center min-h-[48px] px-3 text-base font-bold border-b border-white/10 last:border-b-0 rounded-lg transition-colors focus-visible:outline-white ${
+                  className={`flex items-center min-h-[48px] px-3 text-base font-bold border-b border-rule rounded-lg transition-colors focus-visible:outline-primary ${
                     isActive
-                      ? 'text-highlight bg-white/10'
-                      : 'text-white hover:bg-white/10'
+                      ? 'text-primary bg-tint'
+                      : 'text-ink hover:bg-tint'
                   }`}
                 >
                   {item.label}
                 </a>
               );
             })}
+
+            <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={handleRegisterClick}
+                className="btn-secondary w-full min-h-[48px] text-base font-bold"
+              >
+                Register
+              </button>
+              <button
+                type="button"
+                onClick={handleTrialClick}
+                className="btn-primary w-full min-h-[48px] text-base"
+              >
+                Book a free trial
+              </button>
+            </div>
           </div>
         </nav>
       )}

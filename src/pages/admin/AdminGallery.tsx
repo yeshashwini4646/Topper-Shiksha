@@ -15,6 +15,7 @@ import {
   uploadGalleryImageAdmin,
 } from '../../lib/db';
 import { formatReadableError } from '../../lib/firebase';
+import { isCourseGalleryItem } from '../../utils/galleryFilter';
 import type { ManagedGalleryItem } from '../../types';
 
 interface AdminGalleryProps {
@@ -278,9 +279,16 @@ export function AdminGallery({ items, onChanged }: AdminGalleryProps) {
 
               <div className="p-4 flex-1 flex flex-col justify-between gap-3">
                 <div>
-                  <p className="text-xs font-semibold text-ink-muted">
-                    #{idx + 1} · {item.category}
-                  </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-semibold text-ink-muted">
+                      #{idx + 1} · {item.category}
+                    </p>
+                    {isCourseGalleryItem(item) && (
+                      <span className="text-[11px] font-bold text-accent-text">
+                        Hidden on Home
+                      </span>
+                    )}
+                  </div>
                   <h3 className="text-base font-bold text-ink">{item.title}</h3>
                   {item.caption && (
                     <p className="mt-1 text-sm text-ink-muted line-clamp-2">{item.caption}</p>
@@ -313,7 +321,7 @@ export function AdminGallery({ items, onChanged }: AdminGalleryProps) {
                         type="button"
                         disabled={busyId === item.id}
                         onClick={() => handleDelete(item)}
-                        className="min-h-[40px] px-3 rounded-lg bg-error text-white text-sm font-semibold"
+                        className="min-h-[40px] px-3 rounded-lg bg-error text-white text-sm font-bold"
                       >
                         Delete
                       </button>

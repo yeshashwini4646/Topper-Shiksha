@@ -22,15 +22,15 @@ export function SummerCampPage({ onNavigate, onEnrol }: SummerCampPageProps) {
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
             <div className="lg:col-span-6">
-              <p className="inline-flex items-center gap-2 text-base font-semibold text-highlight-text">
-                <Sun className="h-5 w-5" aria-hidden="true" />
+              <p className="inline-flex items-center gap-2 text-sm font-bold text-accent-text uppercase tracking-wide">
+                <Sun className="h-4 w-4" aria-hidden="true" />
                 <span>School Holiday Program</span>
               </p>
-              <h1 className="mt-2 text-4xl sm:text-5xl font-bold text-ink leading-tight">
+              <h1 className="mt-2 text-4xl sm:text-5xl font-bold text-primary leading-tight">
                 Summer Camp where students build every morning
               </h1>
               <p className="mt-4 text-base sm:text-lg text-ink-muted leading-relaxed">
-                Short, energetic 10–12 day batches designed to turn vacation time into hands-on science models, coding games, and design projects.
+                Short 10–12 day holiday batches packed with hands-on projects.
               </p>
               <div className="mt-8 flex flex-wrap gap-4">
                 <button
@@ -84,7 +84,7 @@ export function SummerCampPage({ onNavigate, onEnrol }: SummerCampPageProps) {
                 <p className="text-sm font-semibold text-success-dark tabular-nums">
                   {track.classRange} · {track.duration}
                 </p>
-                <h3 className="mt-2 text-2xl font-bold text-ink">
+                <h3 className="mt-2 text-2xl font-bold text-primary">
                   {track.title}
                 </h3>
                 <p className="mt-2 text-base text-ink-muted leading-relaxed flex-1">

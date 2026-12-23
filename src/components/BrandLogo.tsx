@@ -2,60 +2,50 @@ import { useState } from 'react';
 import { SITE_INFO } from '../data/siteData';
 
 interface BrandLogoProps {
-  variant: 'light' | 'dark';
+  variant?: 'light' | 'dark';
   size?: 'sm' | 'lg';
 }
 
 /**
- * Renders logo-white.svg on dark surfaces and logo2.svg on light surfaces.
- * Never recolours or applies CSS filters to the logo asset.
+ * Renders the Topper Shiksha circular logo emblem cropped cleanly inside its
+ * golden ring so the decorative outer blue background is hidden on light surfaces.
+ * Falls back to clean "Topper Shiksha" text if the asset fails to load.
  */
-export function BrandLogo({ variant, size = 'sm' }: BrandLogoProps) {
+export function BrandLogo({ variant = 'light', size = 'sm' }: BrandLogoProps) {
   const [missing, setMissing] = useState(false);
   const src = variant === 'light' ? SITE_INFO.logoLight : SITE_INFO.logoDark;
-  const fileLabel = variant === 'light' ? 'logo2.svg' : 'logo-white.svg';
 
   if (missing) {
     return (
       <span
-        className={`inline-flex items-center gap-2 whitespace-nowrap shrink-0 ${
-          variant === 'light' ? 'text-ink' : 'text-white'
-        }`}
+        className={`inline-flex items-center whitespace-nowrap shrink-0 font-[var(--font-heading)] font-bold leading-none tracking-tight ${
+          size === 'lg' ? 'text-2xl sm:text-3xl' : 'text-lg sm:text-xl'
+        } ${variant === 'light' ? 'text-primary' : 'text-white'}`}
       >
-        <span
-          className={`inline-flex items-center justify-center px-2 py-1 rounded-lg border border-dashed text-xs font-semibold ${
-            variant === 'light'
-              ? 'border-ink/30 bg-tint text-ink'
-              : 'border-white/40 bg-white/10 text-white'
-          }`}
-          title={`Missing file: public/images/${fileLabel}`}
-        >
-          {fileLabel}
-        </span>
-        <span className="font-[var(--font-heading)] text-lg sm:text-xl font-bold leading-none">
-          {SITE_INFO.brandName}
-        </span>
+        {SITE_INFO.brandName}
       </span>
     );
   }
 
   return (
-    <span className="inline-flex items-center gap-2 sm:gap-3 whitespace-nowrap shrink-0">
-      <img
-        src={src}
-        alt=""
-        aria-hidden="true"
-        onError={() => setMissing(true)}
-        className={
-          size === 'lg'
-            ? 'h-48 sm:h-60 lg:h-64 w-auto object-contain mx-auto'
-            : 'h-9 sm:h-10 w-auto max-w-[120px] object-contain shrink-0'
-        }
-      />
+    <span className="inline-flex items-center gap-2.5 sm:gap-3 whitespace-nowrap shrink-0">
+      <span
+        className={`relative inline-flex items-center justify-center rounded-full overflow-hidden bg-white border-2 border-[#FFC93C] shadow-soft shrink-0 ${
+          size === 'lg' ? 'h-24 w-24 sm:h-28 sm:w-28' : 'h-10 w-10 sm:h-11 sm:w-11'
+        }`}
+      >
+        <img
+          src={src}
+          alt={size === 'lg' ? SITE_INFO.brandName : ''}
+          aria-hidden={size === 'lg' ? undefined : true}
+          onError={() => setMissing(true)}
+          className="w-full h-full object-cover object-center scale-[1.8]"
+        />
+      </span>
       {size !== 'lg' && (
         <span
           className={`font-[var(--font-heading)] text-base sm:text-lg lg:text-xl font-bold tracking-wide uppercase leading-none ${
-            variant === 'light' ? 'text-ink' : 'text-white'
+            variant === 'light' ? 'text-primary' : 'text-white'
           }`}
         >
           TOPPER SHIKSHA

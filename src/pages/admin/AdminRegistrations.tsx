@@ -16,8 +16,8 @@ import { formatReadableError } from '../../lib/firebase';
 import type { FeeStatus, ManagedCourse, RegistrationRecord } from '../../types';
 
 const FEE_BADGES: Record<FeeStatus, string> = {
-  Pending: 'bg-highlight/30 text-ink border-highlight/60',
-  Partial: 'bg-tint text-primary border-rule',
+  Pending: 'bg-primary-tint text-primary border-primary/40',
+  Partial: 'bg-accent-tint text-accent-text border-accent-border',
   Paid: 'bg-success-tint text-success-dark border-success/40',
 };
 
@@ -404,7 +404,7 @@ export function AdminRegistrations({
                       type="button"
                       disabled={busy}
                       onClick={() => handleDelete(item.id)}
-                      className="min-h-[44px] px-3 rounded-lg bg-error text-white text-sm font-semibold"
+                      className="min-h-[44px] px-3 rounded-lg bg-error text-white text-sm font-bold"
                     >
                       Confirm
                     </button>

@@ -130,6 +130,17 @@ export function AdminCourses({ courses, onChanged }: AdminCoursesProps) {
       setFeedback({ type: 'err', text: 'Please enter a valid URL slug (e.g., robotics).' });
       return;
     }
+    if (isNew && courses.some((c) => c.slug === cleanSlug)) {
+      setFeedback({
+        type: 'err',
+        text: `A course with slug "${cleanSlug}" already exists. Choose a different URL slug.`,
+      });
+      return;
+    }
+    if (form.classes.length === 0) {
+      setFeedback({ type: 'err', text: 'Please select at least one class for this course.' });
+      return;
+    }
 
     setBusy(true);
     setFeedback(null);
@@ -587,7 +598,7 @@ export function AdminCourses({ courses, onChanged }: AdminCoursesProps) {
                       type="button"
                       disabled={busy}
                       onClick={() => handleDelete(course.slug)}
-                      className="min-h-[40px] px-3 rounded-lg bg-error text-white text-sm font-semibold"
+                      className="min-h-[40px] px-3 rounded-lg bg-error text-white text-sm font-bold"
                     >
                       Confirm
                     </button>

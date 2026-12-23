@@ -1,5 +1,7 @@
 import { ArrowUp, Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
 import { buildWhatsAppUrl, SITE_INFO } from '../data/siteData';
+import { BrandLogo } from './BrandLogo';
+import { PhoneContact } from './PhoneContact';
 
 interface SocialIconProps {
   platform: 'facebook' | 'youtube' | 'linkedin' | 'instagram' | 'whatsapp';
@@ -54,24 +56,20 @@ export function Footer({ onNavigate }: FooterProps) {
   };
 
   return (
-    <footer className="bg-black text-white pt-16 pb-24 md:pb-12">
+    <footer className="bg-tint text-ink border-t border-rule pt-16 pb-24 md:pb-12">
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8">
         {/* Centered brand logo, company name, and social icons */}
-        <div className="flex flex-col items-center text-center pb-12 border-b border-white/15">
+        <div className="flex flex-col items-center text-center pb-12 border-b border-rule">
           <a
             href="/"
             onClick={(e) => handleLink(e, '/')}
-            className="inline-flex items-center justify-center focus-visible:outline-white"
+            className="inline-flex items-center justify-center focus-visible:outline-primary"
             aria-label="Topper Shiksha Home"
           >
-            <img
-              src={SITE_INFO.logoDark}
-              alt={SITE_INFO.brandName}
-              className="h-20 sm:h-24 w-auto object-contain"
-            />
+            <BrandLogo variant="light" size="lg" />
           </a>
 
-          <p className="mt-4 font-[var(--font-heading)] text-xl font-bold text-white">
+          <p className="mt-4 font-[var(--font-heading)] text-xl font-bold text-primary">
             {SITE_INFO.companyName}
           </p>
 
@@ -83,7 +81,7 @@ export function Footer({ onNavigate }: FooterProps) {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label={social.ariaLabel}
-                className="inline-flex items-center justify-center h-11 w-11 rounded-lg bg-white/10 text-white hover:bg-button hover:text-ink active:scale-[0.96] transition-all duration-150 focus-visible:outline-white"
+                className="inline-flex items-center justify-center h-11 w-11 rounded-lg bg-surface border border-rule text-ink hover:bg-button hover:text-on-accent hover:border-button active:scale-[0.96] transition-all duration-150 focus-visible:outline-primary"
               >
                 <SocialIcon platform={social.platform} />
               </a>
@@ -92,49 +90,44 @@ export function Footer({ onNavigate }: FooterProps) {
         </div>
 
         {/* Contact Us details + Quick links */}
-        <div className="py-12 grid grid-cols-1 md:grid-cols-12 gap-10 border-b border-white/15">
+        <div className="py-12 grid grid-cols-1 md:grid-cols-12 gap-10 border-b border-rule">
           <div className="md:col-span-7">
-            <h2 className="text-2xl font-bold text-white mb-6">Contact Us</h2>
-            <ul className="space-y-4 text-base text-white/90">
+            <h2 className="text-2xl font-bold text-primary mb-6">Contact Us</h2>
+            <ul className="space-y-4 text-base text-ink-muted">
               <li className="flex items-start gap-3">
-                <Mail className="h-5 w-5 text-highlight shrink-0 mt-1" aria-hidden="true" />
+                <Mail className="h-5 w-5 text-primary shrink-0 mt-1" aria-hidden="true" />
                 <a
                   href={SITE_INFO.emailHref}
-                  className="hover:text-highlight underline-offset-4 hover:underline break-all"
+                  className="text-ink hover:text-primary underline-offset-4 hover:underline break-all"
                 >
                   {SITE_INFO.email}
                 </a>
               </li>
 
               <li className="flex items-start gap-3">
-                <Phone className="h-5 w-5 text-highlight shrink-0 mt-1" aria-hidden="true" />
-                <a
-                  href={SITE_INFO.phoneHref}
-                  className="hover:text-highlight underline-offset-4 hover:underline tabular-nums"
-                >
-                  {SITE_INFO.phoneDisplay}
-                </a>
+                <Phone className="h-5 w-5 text-primary shrink-0 mt-1" aria-hidden="true" />
+                <PhoneContact />
               </li>
 
               <li className="flex items-start gap-3">
-                <MessageCircle className="h-5 w-5 text-success-light shrink-0 mt-1" aria-hidden="true" />
+                <MessageCircle className="h-5 w-5 text-success-dark shrink-0 mt-1" aria-hidden="true" />
                 <a
                   href={buildWhatsAppUrl()}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="hover:text-highlight underline-offset-4 hover:underline"
+                  className="text-ink hover:text-primary underline-offset-4 hover:underline"
                 >
                   WhatsApp: +91 9535801046
                 </a>
               </li>
 
               <li className="flex items-start gap-3">
-                <MapPin className="h-5 w-5 text-highlight shrink-0 mt-1" aria-hidden="true" />
+                <MapPin className="h-5 w-5 text-primary shrink-0 mt-1" aria-hidden="true" />
                 <a
                   href={SITE_INFO.addressMapsUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="hover:text-highlight underline-offset-4 hover:underline"
+                  className="text-ink hover:text-primary underline-offset-4 hover:underline"
                 >
                   {SITE_INFO.addressLine}
                 </a>
@@ -144,36 +137,41 @@ export function Footer({ onNavigate }: FooterProps) {
 
           <div className="md:col-span-5 md:flex md:flex-col md:items-end">
             <div>
-              <h3 className="text-lg font-bold text-white mb-4">Quick Links</h3>
-              <ul className="grid grid-cols-2 gap-x-8 gap-y-2 text-base text-white/85">
+              <h3 className="text-lg font-bold text-primary mb-4">Quick Links</h3>
+              <ul className="grid grid-cols-2 gap-x-8 gap-y-2 text-base text-ink-muted">
                 <li>
-                  <a href="/" onClick={(e) => handleLink(e, '/')} className="hover:text-highlight transition-colors inline-flex items-center min-h-[32px]">
+                  <a href="/" onClick={(e) => handleLink(e, '/')} className="hover:text-primary transition-colors inline-flex items-center min-h-[32px]">
                     Home
                   </a>
                 </li>
                 <li>
-                  <a href="/courses" onClick={(e) => handleLink(e, '/courses')} className="hover:text-highlight transition-colors inline-flex items-center min-h-[32px]">
+                  <a href="/courses" onClick={(e) => handleLink(e, '/courses')} className="hover:text-primary transition-colors inline-flex items-center min-h-[32px]">
                     Courses
                   </a>
                 </li>
                 <li>
-                  <a href="/summer-camp" onClick={(e) => handleLink(e, '/summer-camp')} className="hover:text-highlight transition-colors inline-flex items-center min-h-[32px]">
+                  <a href="/summer-camp" onClick={(e) => handleLink(e, '/summer-camp')} className="hover:text-primary transition-colors inline-flex items-center min-h-[32px]">
                     Summer Camp
                   </a>
                 </li>
                 <li>
-                  <a href="/enroll" onClick={(e) => handleLink(e, '/enroll')} className="hover:text-highlight transition-colors inline-flex items-center min-h-[32px]">
+                  <a href="/enroll" onClick={(e) => handleLink(e, '/enroll')} className="hover:text-primary transition-colors inline-flex items-center min-h-[32px]">
                     Enroll now
                   </a>
                 </li>
                 <li>
-                  <a href="/#gallery" onClick={(e) => handleLink(e, '/', 'gallery')} className="hover:text-highlight transition-colors inline-flex items-center min-h-[32px]">
+                  <a href="/#gallery" onClick={(e) => handleLink(e, '/', 'gallery')} className="hover:text-primary transition-colors inline-flex items-center min-h-[32px]">
                     Gallery
                   </a>
                 </li>
                 <li>
-                  <a href="/contact" onClick={(e) => handleLink(e, '/contact')} className="hover:text-highlight transition-colors inline-flex items-center min-h-[32px]">
+                  <a href="/contact" onClick={(e) => handleLink(e, '/contact')} className="hover:text-primary transition-colors inline-flex items-center min-h-[32px]">
                     Contact
+                  </a>
+                </li>
+                <li>
+                  <a href="/school-registration" onClick={(e) => handleLink(e, '/school-registration')} className="hover:text-primary transition-colors inline-flex items-center min-h-[32px]">
+                    School Registration
                   </a>
                 </li>
               </ul>
@@ -182,16 +180,16 @@ export function Footer({ onNavigate }: FooterProps) {
         </div>
 
         {/* Bottom bar with copyright, subtle Admin login link, and inline back-to-top button */}
-        <div className="pt-8 md:pr-20 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-white/80">
+        <div className="pt-8 md:pr-20 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-ink-muted">
           <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-4 gap-y-2">
             <p>
               © {new Date().getFullYear()} {SITE_INFO.companyName}. All rights reserved.
             </p>
-            <span aria-hidden="true" className="hidden sm:inline text-white/35">·</span>
+            <span aria-hidden="true" className="hidden sm:inline text-rule">·</span>
             <a
               href="/admin"
               onClick={(e) => handleLink(e, '/admin')}
-              className="text-xs text-white/75 hover:text-highlight underline underline-offset-4 transition-colors inline-flex items-center min-h-[32px] focus-visible:outline-white"
+              className="text-xs text-ink-muted hover:text-primary underline underline-offset-4 transition-colors inline-flex items-center min-h-[32px] focus-visible:outline-primary"
             >
               Admin login
             </a>
@@ -201,7 +199,7 @@ export function Footer({ onNavigate }: FooterProps) {
             type="button"
             onClick={handleBackToTop}
             aria-label="Back to top"
-            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-lg bg-white/10 text-white font-semibold hover:bg-button hover:text-ink active:scale-[0.98] transition-all duration-150 focus-visible:outline-white"
+            className="btn-secondary min-h-[44px] px-5 text-xs"
           >
             <ArrowUp className="h-4 w-4" aria-hidden="true" />
             <span>Back to top</span>

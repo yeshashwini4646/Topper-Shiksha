@@ -28,12 +28,12 @@ export function LatestVideosSection({
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-12">
           <div className="max-w-2xl">
-            <p className="text-base font-semibold text-highlight-text">Videos</p>
-            <h2 className="mt-2 text-3xl sm:text-4xl font-bold text-ink leading-tight">
+            <p className="text-sm font-bold text-accent-text uppercase tracking-wide">Videos</p>
+            <h2 className="mt-2 text-3xl sm:text-4xl font-bold text-primary leading-tight">
               Latest Videos
             </h2>
             <p className="mt-2 text-base text-ink-muted leading-relaxed">
-              Tap any video to watch highlights from our classrooms, student builds, and workshops.
+              Tap any thumbnail to watch highlights from our sessions.
             </p>
           </div>
 
@@ -68,7 +68,7 @@ export function LatestVideosSection({
                   key={video.id}
                   className="flex flex-col rounded-2xl overflow-hidden bg-surface border border-rule shadow-soft"
                 >
-                  <div className="relative aspect-video bg-ink overflow-hidden">
+                  <div className="relative aspect-video bg-tint overflow-hidden">
                     {isPlaying ? (
                       <iframe
                         src={embedUrl}
@@ -82,7 +82,7 @@ export function LatestVideosSection({
                         type="button"
                         onClick={() => setActiveVideoId(video.id)}
                         aria-label={`Play video: ${video.title}`}
-                        className="group relative w-full h-full block focus-visible:outline-highlight"
+                        className="group relative w-full h-full block focus-visible:outline-primary"
                       >
                         <img
                           src={thumbUrl}
@@ -92,16 +92,16 @@ export function LatestVideosSection({
                         />
                         <span
                           aria-hidden="true"
-                          className="absolute inset-0 bg-ink/30 group-hover:bg-ink/40 transition-colors"
+                          className="absolute inset-0 bg-white/15 group-hover:bg-white/5 transition-colors"
                         />
                         <span
                           aria-hidden="true"
-                          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 inline-flex h-16 w-16 items-center justify-center rounded-full bg-button text-ink shadow-soft transition-transform duration-150 group-hover:scale-105"
+                          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 inline-flex h-16 w-16 items-center justify-center rounded-full bg-button text-on-accent shadow-[0_8px_22px_rgba(255,138,61,0.45)] transition-transform duration-150 group-hover:scale-105"
                         >
                           <Play className="h-7 w-7 fill-current ml-0.5" />
                         </span>
                         {video.isShort && (
-                          <span className="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-nav/90 text-white text-xs font-bold">
+                          <span className="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-highlight text-ink text-xs font-bold shadow-soft">
                             Shorts
                           </span>
                         )}
@@ -110,7 +110,7 @@ export function LatestVideosSection({
                   </div>
 
                   <div className="p-4 flex-1 flex flex-col justify-between gap-2">
-                    <h3 className="text-lg font-bold text-ink leading-snug line-clamp-2">
+                    <h3 className="text-lg font-bold text-primary leading-snug line-clamp-2">
                       {video.title}
                     </h3>
                     <a

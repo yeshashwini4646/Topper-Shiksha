@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Search, SlidersHorizontal } from 'lucide-react';
 import { CLASS_OPTIONS, INTEREST_OPTIONS } from '../data/siteData';
 import { usePublicData } from '../contexts/PublicDataContext';
-import { CourseCard } from '../components/CourseCard';
+import { GroupedCoursesGrid } from '../components/GroupedCoursesGrid';
 import { usePageSeo } from '../utils/seo';
 
 interface CoursesPageProps {
@@ -10,7 +10,7 @@ interface CoursesPageProps {
   onEnrol: (courseSlug: string) => void;
 }
 
-export function CoursesPage({ onNavigate, onEnrol }: CoursesPageProps) {
+export function CoursesPage({ onNavigate }: CoursesPageProps) {
   usePageSeo({
     title: 'All Courses – Topper Shiksha Skill Programs for Students',
     description:
@@ -51,12 +51,12 @@ export function CoursesPage({ onNavigate, onEnrol }: CoursesPageProps) {
     <div className="bg-background min-h-[70vh]">
       <section className="bg-tint border-b border-rule py-16">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8">
-          <p className="text-base font-semibold text-highlight-text">All Courses</p>
-          <h1 className="mt-2 text-3xl sm:text-5xl font-bold text-ink leading-tight">
+          <p className="text-sm font-bold text-accent-text uppercase tracking-wide">All Courses</p>
+          <h1 className="mt-2 text-3xl sm:text-5xl font-bold text-primary leading-tight">
             Find the right skill track
           </h1>
           <p className="mt-4 text-base sm:text-lg text-ink-muted max-w-2xl leading-relaxed">
-            Compare courses by your child’s class and curiosity. Open any course to inspect the session plan, sample projects, and timings.
+            Pick a class or interest to explore matching skill tracks.
           </p>
 
           <div className="mt-8 rounded-2xl bg-surface border border-rule p-4 sm:p-6 shadow-soft">
@@ -68,10 +68,10 @@ export function CoursesPage({ onNavigate, onEnrol }: CoursesPageProps) {
                     key={interest}
                     type="button"
                     onClick={() => setSelectedInterest(interest)}
-                    className={`min-h-[44px] px-4 rounded-lg text-sm font-semibold whitespace-nowrap shrink-0 transition-all active:scale-[0.98] ${
+                    className={`min-h-[44px] px-4 rounded-xl text-sm font-bold whitespace-nowrap shrink-0 transition-all active:scale-[0.98] cursor-pointer ${
                       selectedInterest === interest
-                        ? 'bg-primary text-white'
-                        : 'bg-tint text-ink hover:bg-rule'
+                        ? 'bg-primary text-white shadow-soft'
+                        : 'bg-tint border border-rule text-ink hover:border-primary hover:text-primary'
                     }`}
                   >
                     {interest}
@@ -148,16 +148,10 @@ export function CoursesPage({ onNavigate, onEnrol }: CoursesPageProps) {
               Loading skill courses...
             </div>
           ) : filteredCourses.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8 items-stretch">
-              {filteredCourses.map((course) => (
-                <CourseCard
-                  key={course.slug}
-                  course={course}
-                  onViewDetails={(slug) => onNavigate(`/courses/${slug}`)}
-                  onEnquire={(slug) => onEnrol(slug)}
-                />
-              ))}
-            </div>
+            <GroupedCoursesGrid
+              courses={filteredCourses}
+              onViewDetails={(slug) => onNavigate(`/courses/${slug}`)}
+            />
           ) : (
             <div className="rounded-2xl bg-surface border border-rule p-12 text-center shadow-soft">
               <h2 className="text-2xl font-bold text-ink">

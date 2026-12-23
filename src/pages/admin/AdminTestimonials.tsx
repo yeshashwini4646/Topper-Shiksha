@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Pencil,
   Plus,
+  Star,
   Trash2,
   X,
 } from 'lucide-react';
@@ -22,15 +23,23 @@ interface AdminTestimonialsProps {
   onChanged: () => Promise<void>;
 }
 
+const STUDENT_FEEDBACK_PHOTOS = [
+  { label: 'Photo 1', url: '/images/student%20feedback%201.png' },
+  { label: 'Photo 2', url: '/images/student%20feedback%202.png' },
+  { label: 'Photo 3', url: '/images/student%20feedback%203.png' },
+  { label: 'Photo 4', url: '/images/student%20feedback%204.png' },
+] as const;
+
 const EMPTY_FORM: TestimonialInput = {
   quote: '',
   author: '',
-  role: 'Parent',
-  course: 'Robotics',
+  role: 'Student',
+  course: '',
   city: 'Bangalore',
-  type: 'parent',
+  type: 'student',
   image: '',
   imageAlt: '',
+  rating: undefined,
   approved: false,
 };
 
@@ -60,6 +69,7 @@ export function AdminTestimonials({ testimonials, onChanged }: AdminTestimonials
       type: t.type,
       image: t.image || '',
       imageAlt: t.imageAlt || '',
+      rating: t.rating,
       approved: t.approved,
     });
     setShowForm(true);
@@ -239,13 +249,66 @@ export function AdminTestimonials({ testimonials, onChanged }: AdminTestimonials
 
             <div>
               <label className="block text-sm font-semibold text-ink mb-1">
-                Image URL / path (optional)
+                Rating (optional)
+              </label>
+              <select
+                value={form.rating ? String(form.rating) : ''}
+                onChange={(e) =>
+                  setForm((p) => ({
+                    ...p,
+                    rating: e.target.value ? Number(e.target.value) : undefined,
+                  }))
+                }
+                className="w-full min-h-[44px] px-3 rounded-lg border border-rule bg-surface text-ink"
+              >
+                <option value="">No rating shown</option>
+                <option value="5">5 stars</option>
+                <option value="4">4 stars</option>
+                <option value="3">3 stars</option>
+                <option value="2">2 stars</option>
+                <option value="1">1 star</option>
+              </select>
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="block text-sm font-semibold text-ink mb-1">
+                Photo URL / path (optional)
               </label>
               <input
                 value={form.image}
                 onChange={(e) => setForm((p) => ({ ...p, image: e.target.value }))}
+                placeholder="/images/student%20feedback%201.png or https://..."
                 className="w-full min-h-[44px] px-3 rounded-lg border border-rule bg-surface text-ink"
               />
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <span className="text-xs font-semibold text-ink-muted">Quick select:</span>
+                {STUDENT_FEEDBACK_PHOTOS.map((photo) => {
+                  const selected = form.image === photo.url;
+                  return (
+                    <button
+                      key={photo.url}
+                      type="button"
+                      onClick={() => setForm((p) => ({ ...p, image: photo.url }))}
+                      className={`min-h-[32px] px-2.5 rounded-lg border text-xs font-bold cursor-pointer transition-colors ${
+                        selected
+                          ? 'bg-primary text-white border-primary'
+                          : 'bg-surface text-ink border-rule hover:border-primary'
+                      }`}
+                    >
+                      {photo.label}
+                    </button>
+                  );
+                })}
+              </div>
+              {form.image && (
+                <div className="mt-3 w-20 aspect-[4/5] rounded-lg overflow-hidden border border-rule bg-surface">
+                  <img
+                    src={form.image}
+                    alt="Selected review photo preview"
+                    className="h-full w-full object-contain"
+                  />
+                </div>
+              )}
             </div>
 
             <div className="sm:col-span-2">
@@ -292,7 +355,7 @@ export function AdminTestimonials({ testimonials, onChanged }: AdminTestimonials
                       className={`text-xs font-bold px-2.5 py-1 rounded-lg border ${
                         t.approved
                           ? 'bg-success-tint text-success-dark border-success/40'
-                          : 'bg-highlight/30 text-ink border-highlight/60'
+                          : 'bg-primary-tint text-primary border-primary/40'
                       }`}
                     >
                       {t.approved ? 'Approved' : 'Pending'}
@@ -300,6 +363,16 @@ export function AdminTestimonials({ testimonials, onChanged }: AdminTestimonials
                     <span className="text-xs font-semibold text-ink-muted">
                       {t.type === 'student' ? 'Student' : 'Parent'} · {t.course} · {t.city}
                     </span>
+                    {t.rating && (
+                      <span
+                        className="inline-flex items-center gap-0.5 text-highlight"
+                        aria-label={`${t.rating} out of 5 stars`}
+                      >
+                        {Array.from({ length: t.rating }).map((_, idx) => (
+                          <Star key={idx} className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                        ))}
+                      </span>
+                    )}
                   </div>
                   <p className="text-base text-ink font-medium leading-relaxed">“{t.quote}”</p>
                   <p className="mt-2 text-sm font-bold text-ink">
@@ -316,7 +389,7 @@ export function AdminTestimonials({ testimonials, onChanged }: AdminTestimonials
                     className={`min-h-[40px] px-3 rounded-lg border text-sm font-semibold inline-flex items-center gap-1.5 ${
                       t.approved
                         ? 'border-rule bg-background text-ink hover:bg-tint'
-                        : 'border-success-dark bg-success-dark text-white hover:bg-success-hover'
+                        : 'border-success bg-success text-on-accent hover:bg-success-hover'
                     }`}
                   >
                     {t.approved ? (
@@ -345,7 +418,7 @@ export function AdminTestimonials({ testimonials, onChanged }: AdminTestimonials
                         type="button"
                         disabled={busy}
                         onClick={() => handleDelete(t.id)}
-                        className="min-h-[40px] px-3 rounded-lg bg-error text-white text-sm font-semibold"
+                        className="min-h-[40px] px-3 rounded-lg bg-error text-white text-sm font-bold"
                       >
                         Confirm
                       </button>

@@ -34,3 +34,37 @@ export function getAgeGroupLabel(classes: number[], classRange?: string): string
   }
   return `Ages ${minAge}–${maxAge} yrs`;
 }
+
+/**
+ * Identifies the "Partner With Us – School – Complete skill programs" card
+ * so clicking it routes to the dedicated /school-registration page.
+ */
+export function isSchoolPartnershipCourse(
+  course?: {
+    slug?: string;
+    title?: string;
+    classRange?: string;
+    sessionsLabel?: string;
+    modeLabel?: string;
+  } | null
+): boolean {
+  if (!course) return false;
+  const slug = (course.slug || '').toLowerCase();
+  const title = (course.title || '').toLowerCase();
+  const meta = `${course.classRange || ''} ${course.sessionsLabel || ''} ${course.modeLabel || ''}`.toLowerCase();
+  if (
+    slug.includes('partner-with-us') ||
+    slug.includes('school-partnership') ||
+    slug.includes('school-registration')
+  ) {
+    return true;
+  }
+  if (title.includes('partner with us')) {
+    return true;
+  }
+  if (title.includes('partner') && (meta.includes('school') || meta.includes('complete skill'))) {
+    return true;
+  }
+  return false;
+}
+

@@ -36,6 +36,12 @@ service cloud.firestore {
         && request.auth.token.email == 'yeshashwinin50@gmail.com';
     }
 
+    function isVerifiedUser() {
+      return isSignedIn()
+        && request.auth.token.email is string
+        && request.auth.token.email_verified == true;
+    }
+
     function isBoundedString(val, minLen, maxLen) {
       return val is string && val.size() >= minLen && val.size() <= maxLen;
     }
@@ -48,6 +54,26 @@ service cloud.firestore {
       return data[field] is string
         && data[field].size() <= maxLen
         && (data[field].size() == 0 || data[field].matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$'));
+    }
+
+    function isSafeImageUrl(val, maxLen) {
+      return val is string
+        && val.size() >= 1
+        && val.size() <= maxLen
+        && (val.matches('^https://.*') || val.matches('^/[^/].*'));
+    }
+
+    function isOptionalSafeImageUrl(data, field, maxLen) {
+      return !(field in data)
+        || (
+          data[field] is string
+          && data[field].size() <= maxLen
+          && (
+            data[field].size() == 0
+            || data[field].matches('^https://.*')
+            || data[field].matches('^/[^/].*')
+          )
+        );
     }
 
     function isValidArraySizeAndFirst(arr, maxLen, kind) {
@@ -101,7 +127,7 @@ service cloud.firestore {
         && isBoundedString(data.outcomeSummary, 2, 400)
         && isBoundedString(data.highlightLine, 0, 200)
         && isBoundedString(data.overview, 2, 2000)
-        && isOptionalString(data, 'image', 500)
+        && isOptionalSafeImageUrl(data, 'image', 500)
         && isOptionalString(data, 'imageAlt', 200)
         && data.accentColor in ['marigold', 'leaf', 'coral', 'ink']
         && isValidArraySizeAndFirst(data.skillsGained, 20, 'string')
@@ -128,7 +154,7 @@ service cloud.firestore {
         && isBoundedString(data.caption, 0, 400)
         && isBoundedString(data.category, 1, 60)
         && data.type in ['photo', 'video']
-        && isBoundedString(data.src, 1, 1000)
+        && isSafeImageUrl(data.src, 1000)
         && isOptionalString(data, 'storagePath', 300)
         && isBoundedString(data.alt, 0, 250)
         && data.order is number && data.order >= 0 && data.order <= 10000
@@ -143,7 +169,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'quote', 'author', 'role', 'course', 'city', 'type',
-          'image', 'imageAlt', 'approved', 'createdAt', 'updatedAt'
+          'image', 'imageAlt', 'rating', 'approved', 'createdAt', 'updatedAt'
         ])
         && isBoundedString(data.quote, 5, 800)
         && isBoundedString(data.author, 2, 100)
@@ -151,8 +177,9 @@ service cloud.firestore {
         && isBoundedString(data.course, 2, 100)
         && isBoundedString(data.city, 2, 80)
         && data.type in ['parent', 'student']
-        && isOptionalString(data, 'image', 500)
+        && isOptionalSafeImageUrl(data, 'image', 500)
         && isOptionalString(data, 'imageAlt', 200)
+        && (!('rating' in data) || (data.rating is number && data.rating >= 1 && data.rating <= 5))
         && data.approved is bool
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -165,16 +192,17 @@ service cloud.firestore {
           'message', 'consent', 'status', 'notes', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'childName', 'childClass', 'courseSlug', 'courseTitle',
+          'childName', 'childClass', 'courseSlug', 'courseTitle', 'kitName',
           'parentName', 'phone', 'email', 'preferredBatchTime',
-          'message', 'consent', 'status', 'notes', 'registrationId',
-          'createdAt', 'updatedAt'
+          'message', 'consent', 'enquiryType', 'status', 'notes',
+          'registrationId', 'createdAt', 'updatedAt'
         ])
         && isBoundedString(data.childName, 2, 100)
         && isBoundedString(data.childClass, 1, 20)
         && isBoundedString(data.courseSlug, 2, 80)
         && data.courseSlug.matches('^[a-z0-9-]+$')
         && isBoundedString(data.courseTitle, 2, 120)
+        && isOptionalString(data, 'kitName', 120)
         && isBoundedString(data.parentName, 2, 100)
         && isBoundedString(data.phone, 10, 10)
         && data.phone.matches('^[6-9][0-9]{9}$')
@@ -182,6 +210,7 @@ service cloud.firestore {
         && isBoundedString(data.preferredBatchTime, 2, 120)
         && isBoundedString(data.message, 0, 1000)
         && data.consent is bool
+        && (!('enquiryType' in data) || data.enquiryType in ['General', 'Free trial'])
         && data.status in ['New', 'Contacted', 'Enrolled', 'Closed']
         && isBoundedString(data.notes, 0, 2000)
         && isOptionalString(data, 'registrationId', 128)
@@ -234,6 +263,100 @@ service cloud.firestore {
         && data.youtubeId.matches('^[a-zA-Z0-9_\\-]{11}$')
         && data.isShort is bool
         && data.order is number && data.order >= 0 && data.order <= 10000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidKitItem(data) {
+      return data.keys().hasAll([
+          'kind', 'title', 'badge', 'description', 'imageAlt',
+          'sampleImages', 'hidden', 'sortOrder', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'kind', 'title', 'badge', 'description', 'image', 'storagePath',
+          'imageAlt', 'sampleImages', 'sampleStoragePaths', 'hidden',
+          'sortOrder', 'createdAt', 'updatedAt'
+        ])
+        && data.kind in ['kit', 'category']
+        && isBoundedString(data.title, 2, 100)
+        && isBoundedString(data.badge, 0, 40)
+        && isBoundedString(data.description, 0, 400)
+        && isOptionalSafeImageUrl(data, 'image', 1000)
+        && isOptionalString(data, 'storagePath', 300)
+        && isBoundedString(data.imageAlt, 0, 200)
+        && isValidArraySizeAndFirst(data.sampleImages, 6, 'string')
+        && (!('sampleStoragePaths' in data) || isValidArraySizeAndFirst(data.sampleStoragePaths, 6, 'string'))
+        && data.hidden is bool
+        && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 10000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSchoolRegistration(data) {
+      return data.keys().hasAll([
+          'schoolName', 'board', 'address', 'city', 'pincode',
+          'contactName', 'designation', 'phone', 'email',
+          'studentCount', 'classes', 'programs', 'message',
+          'status', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'schoolName', 'board', 'address', 'city', 'pincode',
+          'contactName', 'designation', 'phone', 'email',
+          'studentCount', 'classes', 'programs', 'message',
+          'status', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && isBoundedString(data.schoolName, 2, 150)
+        && data.board in ['CBSE', 'ICSE', 'State', 'Other']
+        && isBoundedString(data.address, 5, 400)
+        && isBoundedString(data.city, 2, 100)
+        && isBoundedString(data.pincode, 6, 6)
+        && data.pincode.matches('^[1-9][0-9]{5}$')
+        && isBoundedString(data.contactName, 2, 100)
+        && isBoundedString(data.designation, 2, 100)
+        && isBoundedString(data.phone, 10, 10)
+        && data.phone.matches('^[6-9][0-9]{9}$')
+        && isBoundedString(data.email, 5, 160)
+        && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && data.studentCount is number && data.studentCount >= 1 && data.studentCount <= 50000
+        && data.classes is list
+        && data.classes.size() >= 1
+        && data.classes.size() <= 12
+        && data.classes[0] is number
+        && data.classes.hasOnly([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
+        && data.programs is list
+        && data.programs.size() >= 1
+        && data.programs.size() <= 20
+        && data.programs[0] is string
+        && data.programs[0].size() >= 1
+        && data.programs[0].size() <= 120
+        && isBoundedString(data.message, 0, 1000)
+        && data.status in ['New', 'Contacted', 'Confirmed', 'Rejected']
+        && isBoundedString(data.notes, 0, 2000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReviewVideo(data) {
+      return data.keys().hasAll([
+          'label', 'name', 'classLabel', 'quote', 'videoUrl',
+          'thumbnailUrl', 'hidden', 'sortOrder', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'label', 'name', 'classLabel', 'quote', 'videoUrl',
+          'videoStoragePath', 'thumbnailUrl', 'thumbnailStoragePath',
+          'hidden', 'sortOrder', 'createdAt', 'updatedAt'
+        ])
+        && data.label in ['Parent', 'Student']
+        && isBoundedString(data.name, 2, 100)
+        && isBoundedString(data.classLabel, 0, 40)
+        && isBoundedString(data.quote, 0, 300)
+        && isBoundedString(data.videoUrl, 10, 1000)
+        && data.videoUrl.matches('^https://.*')
+        && isOptionalString(data, 'videoStoragePath', 300)
+        && isOptionalSafeImageUrl(data, 'thumbnailUrl', 1000)
+        && isOptionalString(data, 'thumbnailStoragePath', 300)
+        && data.hidden is bool
+        && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 10000
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -321,7 +444,7 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'quote', 'author', 'role', 'course', 'city', 'type',
-          'image', 'imageAlt', 'approved', 'updatedAt'
+          'image', 'imageAlt', 'rating', 'approved', 'updatedAt'
         ]);
 
       allow delete: if isAdmin() && isValidId(testimonialId);
@@ -410,6 +533,104 @@ service cloud.firestore {
         ]);
 
       allow delete: if isAdmin() && isValidId(videoDocId);
+    }
+
+    // -------------------------------------------------------------------------
+    // /kits/{kitId}
+    // Public: read visible robotics kits and category tiles only (hidden == false)
+    // Admin: full CRUD
+    // -------------------------------------------------------------------------
+    match /kits/{kitId} {
+      allow get: if isValidId(kitId) && (existing().hidden == false || isAdmin());
+      allow list: if resource.data.hidden == false || isAdmin();
+
+      allow create: if isAdmin()
+        && isValidId(kitId)
+        && isValidKitItem(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(kitId)
+        && isValidKitItem(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'kind', 'title', 'badge', 'description', 'image', 'storagePath',
+          'imageAlt', 'sampleImages', 'sampleStoragePaths', 'hidden',
+          'sortOrder', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(kitId);
+    }
+
+    // -------------------------------------------------------------------------
+    // /schoolRegistrations/{registrationId}
+    // Public: create ONLY (strictly validated; never read, update, or delete)
+    // Verified School: read ONLY its own Confirmed record (no write/delete)
+    // Admin: read, update (status/notes), delete
+    // -------------------------------------------------------------------------
+    match /schoolRegistrations/{registrationId} {
+      allow get: if isValidId(registrationId) && (
+        isAdmin()
+        || (
+          isVerifiedUser()
+          && existing().status == 'Confirmed'
+          && existing().email == request.auth.token.email
+        )
+      );
+      allow list: if isAdmin() || (
+        isVerifiedUser()
+        && resource.data.status == 'Confirmed'
+        && resource.data.email == request.auth.token.email
+      );
+
+      allow create: if isValidId(registrationId)
+        && isValidSchoolRegistration(incoming())
+        && incoming().status == 'New'
+        && incoming().notes == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(registrationId)
+        && isValidSchoolRegistration(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'notes', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(registrationId);
+    }
+
+    // -------------------------------------------------------------------------
+    // /reviewVideos/{reviewVideoId}
+    // Public: read visible review video cards only (hidden == false)
+    // Admin: full CRUD
+    // -------------------------------------------------------------------------
+    match /reviewVideos/{reviewVideoId} {
+      allow get: if isValidId(reviewVideoId) && (existing().hidden == false || isAdmin());
+      allow list: if resource.data.hidden == false || isAdmin();
+
+      allow create: if isAdmin()
+        && isValidId(reviewVideoId)
+        && isValidReviewVideo(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(reviewVideoId)
+        && isValidReviewVideo(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'label', 'name', 'classLabel', 'quote', 'videoUrl',
+          'videoStoragePath', 'thumbnailUrl', 'thumbnailStoragePath',
+          'hidden', 'sortOrder', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(reviewVideoId);
     }
   }
 }

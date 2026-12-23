@@ -3,6 +3,7 @@ import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
+  CalendarCheck,
   Check,
   CheckCircle2,
   MessageCircle,
@@ -11,6 +12,7 @@ import {
   buildWhatsAppUrl,
   CLASS_OPTIONS,
 } from '../data/siteData';
+import type { EnquiryType } from '../types';
 import { usePublicData } from '../contexts/PublicDataContext';
 import { submitPublicEnquiry } from '../lib/db';
 import { formatReadableError, isQuotaExceededError } from '../lib/firebase';
@@ -19,6 +21,8 @@ import { getAgeGroupLabel } from '../utils/courseMeta';
 interface EnquiryFormProps {
   preselectedCourseSlug?: string;
   preselectedClass?: string;
+  preselectedKitName?: string;
+  enquiryType?: EnquiryType;
   heading?: string;
   subtext?: string;
   submitLabel?: string;
@@ -37,6 +41,7 @@ interface FormState {
   childName: string;
   childClass: string;
   courseSlug: string;
+  kitName: string;
   // Step 2
   parentName: string;
   phone: string;
@@ -68,26 +73,40 @@ function normalizeIndianPhone(raw: string): string {
   return digits;
 }
 
-function getCourseLabel(slug: string, courses: { slug: string; title: string }[]): string {
+function getCourseLabel(
+  slug: string,
+  courses: { slug: string; title: string }[],
+  kitName?: string
+): string {
+  const cleanKit = kitName?.trim() || '';
   if (slug === 'summer-camp') return 'Summer Camp (All tracks)';
+  if (slug === 'robotics-kit') {
+    return cleanKit.length >= 2 ? cleanKit : 'Robotics Kit';
+  }
   const found = courses.find((c) => c.slug === slug);
-  return found ? found.title : slug || 'selected course';
+  if (found) return found.title;
+  const fallback = slug || cleanKit || 'General Enquiry';
+  return fallback.length >= 2 ? fallback : 'General Enquiry';
 }
 
 export function EnquiryForm({
   preselectedCourseSlug = '',
   preselectedClass = '',
+  preselectedKitName = '',
+  enquiryType = 'General',
   heading = 'Send a quick enquiry',
-  subtext = 'Complete two quick steps so our academic team can share matching batch timings and current fees.',
+  subtext = 'Two quick steps to get matching batch timings.',
   submitLabel = 'Submit enquiry',
   onSuccess,
 }: EnquiryFormProps) {
+  const isFreeTrial = enquiryType === 'Free trial';
   const { courses } = usePublicData();
   const [step, setStep] = useState<1 | 2>(1);
   const [form, setForm] = useState<FormState>({
     childName: '',
     childClass: preselectedClass || '',
-    courseSlug: preselectedCourseSlug || '',
+    courseSlug: preselectedCourseSlug || (preselectedKitName ? 'robotics-kit' : ''),
+    kitName: preselectedKitName || '',
     parentName: '',
     phone: '',
     email: '',
@@ -113,6 +132,16 @@ export function EnquiryForm({
       setForm((prev) => ({ ...prev, childClass: preselectedClass }));
     }
   }, [preselectedClass]);
+
+  useEffect(() => {
+    if (preselectedKitName) {
+      setForm((prev) => ({
+        ...prev,
+        kitName: preselectedKitName,
+        courseSlug: prev.courseSlug || 'robotics-kit',
+      }));
+    }
+  }, [preselectedKitName]);
 
   const focusFirstError = (fieldIds: (keyof FormErrors)[]) => {
     const idMap: Record<keyof FormErrors, string> = {
@@ -141,7 +170,7 @@ export function EnquiryForm({
     if (!form.childClass) {
       next.childClass = 'Please select your child’s current class.';
     }
-    if (!form.courseSlug) {
+    if (!form.courseSlug && !form.kitName.trim()) {
       next.courseSlug = 'Please choose a course of interest.';
     }
     return next;
@@ -214,18 +243,24 @@ export function EnquiryForm({
     setIsSubmitting(true);
     setSubmitError(null);
 
+    const cleanKitName = form.kitName.trim();
+    const resolvedSlug = form.courseSlug || (cleanKitName ? 'robotics-kit' : 'general');
+    const resolvedTitle = getCourseLabel(resolvedSlug, courses, cleanKitName);
+
     try {
       await submitPublicEnquiry({
         childName: form.childName.trim(),
         childClass: form.childClass,
-        courseSlug: form.courseSlug,
-        courseTitle: getCourseLabel(form.courseSlug, courses),
+        courseSlug: resolvedSlug,
+        courseTitle: resolvedTitle,
+        kitName: cleanKitName || undefined,
         parentName: form.parentName.trim(),
         phone: normalizeIndianPhone(form.phone),
         email: form.email.trim(),
         preferredBatchTime: form.preferredBatchTime,
         message: form.message.trim(),
         consent: form.consent,
+        enquiryType,
       });
       setSubmitted(true);
       onSuccess?.();
@@ -241,16 +276,22 @@ export function EnquiryForm({
     }
   };
 
-  const courseTitle = getCourseLabel(form.courseSlug, courses);
+  const cleanKitName = form.kitName.trim();
+  const courseTitle = getCourseLabel(form.courseSlug || (cleanKitName ? 'robotics-kit' : ''), courses, cleanKitName);
   const selectedCourse = courses.find((c) => c.slug === form.courseSlug) || null;
   const selectedCourseAge = selectedCourse
     ? getAgeGroupLabel(selectedCourse.classes, selectedCourse.classRange)
     : '';
 
   if (submitted) {
-    const waText = `Hello Topper Shiksha, I just submitted an enquiry for ${form.childName.trim()} (Class ${
-      form.childClass
-    }) for ${courseTitle}${selectedCourseAge ? ` (${selectedCourseAge})` : ''}. Preferred batch: ${form.preferredBatchTime}. Parent: ${form.parentName.trim()}.`;
+    const kitNote = cleanKitName && courseTitle !== cleanKitName ? ` (Kit: ${cleanKitName})` : '';
+    const waText = isFreeTrial
+      ? `Hello Topper Shiksha, I just booked a free trial class for ${form.childName.trim()} (Class ${
+          form.childClass
+        }) for ${courseTitle}${kitNote}${selectedCourseAge ? ` (${selectedCourseAge})` : ''}. Preferred batch: ${form.preferredBatchTime}. Parent: ${form.parentName.trim()}.`
+      : `Hello Topper Shiksha, I just submitted an enquiry for ${form.childName.trim()} (Class ${
+          form.childClass
+        }) for ${courseTitle}${kitNote}${selectedCourseAge ? ` (${selectedCourseAge})` : ''}. Preferred batch: ${form.preferredBatchTime}. Parent: ${form.parentName.trim()}.`;
 
     return (
       <div
@@ -259,16 +300,22 @@ export function EnquiryForm({
         aria-live="polite"
       >
         <div className="flex items-start gap-4">
-          <CheckCircle2 className="h-8 w-8 text-success shrink-0 mt-0.5" aria-hidden="true" />
+          <CheckCircle2 className="h-8 w-8 text-success-dark shrink-0 mt-0.5" aria-hidden="true" />
           <div>
-            <h3 className="text-2xl font-bold text-ink leading-tight">
-              Enquiry received — thank you!
+            {isFreeTrial && (
+              <p className="inline-flex items-center gap-1.5 mb-2 px-2.5 py-1 rounded-lg bg-accent-tint border border-accent-border text-accent-text text-xs font-bold">
+                <CalendarCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Free trial</span>
+              </p>
+            )}
+            <h3 className="text-2xl font-bold text-primary leading-tight">
+              {isFreeTrial ? 'Free trial request received!' : 'Enquiry received — thank you!'}
             </h3>
             <p className="mt-2 text-base text-ink-muted leading-relaxed">
-              We have noted the request for{' '}
+              {isFreeTrial ? 'We have reserved your free trial request for ' : 'We have noted the request for '}
               <strong className="text-ink">{form.childName.trim()}</strong> (Class{' '}
               <strong className="text-ink">{form.childClass}</strong>) for{' '}
-              <strong className="text-ink">{courseTitle}</strong>. Our admissions team will reach out shortly.
+              <strong className="text-ink">{courseTitle}</strong>. Our team will confirm your slot shortly.
             </p>
           </div>
         </div>
@@ -324,7 +371,8 @@ export function EnquiryForm({
               setForm({
                 childName: '',
                 childClass: preselectedClass || '',
-                courseSlug: preselectedCourseSlug || '',
+                courseSlug: preselectedCourseSlug || (preselectedKitName ? 'robotics-kit' : ''),
+                kitName: preselectedKitName || '',
                 parentName: '',
                 phone: '',
                 email: '',
@@ -349,8 +397,14 @@ export function EnquiryForm({
       noValidate
       className="rounded-2xl bg-surface border border-rule p-6 sm:p-8 shadow-soft"
     >
+      {isFreeTrial && (
+        <p className="inline-flex items-center gap-1.5 mb-3 px-3 py-1 rounded-lg bg-accent-tint border border-accent-border text-accent-text text-xs font-bold">
+          <CalendarCheck className="h-3.5 w-3.5 text-accent-text" aria-hidden="true" />
+          <span>Free trial booking</span>
+        </p>
+      )}
       {heading && (
-        <h3 className="text-2xl font-bold text-ink leading-tight">{heading}</h3>
+        <h3 className="text-2xl font-bold text-primary leading-tight">{heading}</h3>
       )}
       {subtext && (
         <p className="mt-2 text-base text-ink-muted leading-relaxed">{subtext}</p>
@@ -370,7 +424,7 @@ export function EnquiryForm({
             <span
               className={`inline-flex h-8 w-8 items-center justify-center rounded-lg text-sm font-bold tabular-nums transition-colors ${
                 step === 2
-                  ? 'bg-success text-white'
+                  ? 'bg-success text-on-accent'
                   : 'bg-primary text-white'
               }`}
               aria-current={step === 1 ? 'step' : undefined}
@@ -384,7 +438,7 @@ export function EnquiryForm({
 
           <li
             aria-hidden="true"
-            className="flex-1 h-1.5 rounded-lg bg-tint overflow-hidden"
+            className="flex-1 h-1.5 rounded-lg bg-tint border border-rule overflow-hidden"
           >
             <div
               className={`h-full rounded-lg bg-primary transition-all duration-200 ${
@@ -479,12 +533,39 @@ export function EnquiryForm({
             )}
           </div>
 
+          {(form.kitName || preselectedKitName) && (
+            <div>
+              <label
+                htmlFor="enquiry-kit-name"
+                className="block text-sm font-semibold text-ink mb-2"
+              >
+                Selected robotics kit / category
+              </label>
+              <input
+                id="enquiry-kit-name"
+                type="text"
+                maxLength={120}
+                value={form.kitName}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setForm((prev) => ({
+                    ...prev,
+                    kitName: next,
+                    courseSlug: next.trim() && !prev.courseSlug ? 'robotics-kit' : prev.courseSlug,
+                  }));
+                }}
+                placeholder="Kit or category name"
+                className="w-full min-h-[52px] px-4 rounded-lg border border-primary/50 bg-background text-ink placeholder:text-ink-muted/75 text-base font-semibold focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+              />
+            </div>
+          )}
+
           <div>
             <label
               htmlFor="enquiry-course"
               className="block text-sm font-semibold text-ink mb-2"
             >
-              Course interest <span className="text-error">*</span>
+              Course interest {!form.kitName.trim() && <span className="text-error">*</span>}
             </label>
             <select
               id="enquiry-course"
@@ -500,6 +581,11 @@ export function EnquiryForm({
               }`}
             >
               <option value="">Choose a course</option>
+              {(form.kitName.trim() || form.courseSlug === 'robotics-kit') && (
+                <option value="robotics-kit">
+                  Robotics Kit{form.kitName.trim() ? `: ${form.kitName.trim()}` : ''}
+                </option>
+              )}
               {courses.map((course) => (
                 <option key={course.slug} value={course.slug}>
                   {course.title} ({course.classRange})
@@ -765,6 +851,7 @@ export function EnquiryForm({
             <button
               type="button"
               onClick={handleBack}
+              disabled={isSubmitting}
               className="btn-secondary min-h-[52px]"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />

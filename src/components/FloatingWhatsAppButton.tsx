@@ -55,18 +55,18 @@ export function FloatingWhatsAppButton({
           id="whatsapp-quick-menu"
           role="dialog"
           aria-label="WhatsApp quick questions"
-          className="w-[300px] rounded-2xl bg-surface border border-rule shadow-2xl overflow-hidden menu-open-anim"
+          className="w-[300px] rounded-2xl bg-surface border border-rule shadow-soft overflow-hidden menu-open-anim"
         >
-          <div className="bg-success-dark text-white px-4 py-3.5 flex items-center justify-between gap-3">
+          <div className="bg-success text-on-accent px-4 py-3.5 flex items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="text-sm font-bold leading-tight truncate">{ctx.heading}</p>
-              <p className="text-xs text-white/85 mt-0.5">Quick reply on WhatsApp</p>
+              <p className="text-xs text-on-accent/80 mt-0.5">Quick reply on WhatsApp</p>
             </div>
             <button
               type="button"
               onClick={() => setOpen(false)}
               aria-label="Close WhatsApp options"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg hover:bg-white/15 transition-colors shrink-0 focus-visible:outline-white"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg hover:bg-on-accent/10 transition-colors shrink-0 focus-visible:outline-on-accent"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -83,7 +83,7 @@ export function FloatingWhatsAppButton({
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={() => setOpen(false)}
-                    className="flex items-center justify-between gap-2 w-full min-h-[42px] px-3.5 py-2 rounded-lg border border-rule bg-background text-sm font-semibold text-ink hover:bg-success-tint hover:border-success/40 hover:text-success-dark transition-colors"
+                    className="flex items-center justify-between gap-2 w-full min-h-[42px] px-3.5 py-2 rounded-lg border border-rule bg-tint text-sm font-semibold text-ink hover:bg-success-tint hover:border-success hover:text-success-dark transition-colors"
                   >
                     <span>{option.label}</span>
                     <ArrowUpRight className="h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />
@@ -112,14 +112,14 @@ export function FloatingWhatsAppButton({
         aria-expanded={open}
         aria-controls="whatsapp-quick-menu"
         aria-label={open ? 'Close WhatsApp menu' : 'Ask us on WhatsApp'}
-        className="inline-flex items-center gap-2.5 min-h-[52px] pl-4 pr-5 rounded-2xl bg-success-dark text-white shadow-soft-hover border border-white/20 hover:bg-success-hover hover:-translate-y-0.5 active:scale-[0.97] transition-all duration-150 focus-visible:outline-primary cursor-pointer"
+        className="btn-whatsapp min-h-[52px] pl-5 pr-6 text-xs sm:text-[13px] shadow-[0_10px_24px_rgba(46,196,182,0.34)]"
       >
         {open ? (
           <X className="h-5 w-5 shrink-0" aria-hidden="true" />
         ) : (
           <MessageCircle className="h-5 w-5 shrink-0" aria-hidden="true" />
         )}
-        <span className="text-sm font-bold whitespace-nowrap">Ask us on WhatsApp</span>
+        <span className="whitespace-nowrap">Ask us on WhatsApp</span>
       </button>
     </div>
   );

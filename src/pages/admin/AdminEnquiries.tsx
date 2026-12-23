@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import {
   AlertCircle,
+  Box,
+  CalendarCheck,
   CheckCircle2,
   Download,
   MessageCircle,
@@ -21,8 +23,8 @@ import type { EnquiryRecord, EnquiryStatus, FeeStatus } from '../../types';
 const STATUS_OPTIONS: EnquiryStatus[] = ['New', 'Contacted', 'Enrolled', 'Closed'];
 
 const STATUS_STYLES: Record<EnquiryStatus, string> = {
-  New: 'bg-highlight/30 text-ink border-highlight/60',
-  Contacted: 'bg-tint text-primary border-rule',
+  New: 'bg-primary-tint text-primary border-primary/40',
+  Contacted: 'bg-accent-tint text-accent-text border-accent-border',
   Enrolled: 'bg-success-tint text-success-dark border-success/40',
   Closed: 'bg-background text-ink-muted border-rule',
 };
@@ -34,6 +36,7 @@ interface AdminEnquiriesProps {
 
 export function AdminEnquiries({ enquiries, onChanged }: AdminEnquiriesProps) {
   const [search, setSearch] = useState('');
+  const [typeFilter, setTypeFilter] = useState<string>('All');
   const [statusFilter, setStatusFilter] = useState<string>('All');
   const [courseFilter, setCourseFilter] = useState<string>('All');
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -56,9 +59,16 @@ export function AdminEnquiries({ enquiries, onChanged }: AdminEnquiriesProps) {
     return Array.from(map.entries());
   }, [enquiries]);
 
+  const freeTrialCount = useMemo(
+    () => enquiries.filter((item) => item.enquiryType === 'Free trial').length,
+    [enquiries]
+  );
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return enquiries.filter((item) => {
+      const normalizedType = item.enquiryType === 'Free trial' ? 'Free trial' : 'General';
+      if (typeFilter !== 'All' && normalizedType !== typeFilter) return false;
       if (statusFilter !== 'All' && item.status !== statusFilter) return false;
       if (courseFilter !== 'All' && item.courseSlug !== courseFilter) return false;
       if (!q) return true;
@@ -68,10 +78,12 @@ export function AdminEnquiries({ enquiries, onChanged }: AdminEnquiriesProps) {
         item.phone.includes(q) ||
         item.email.toLowerCase().includes(q) ||
         item.courseTitle.toLowerCase().includes(q) ||
-        item.notes.toLowerCase().includes(q)
+        (item.kitName || '').toLowerCase().includes(q) ||
+        item.notes.toLowerCase().includes(q) ||
+        normalizedType.toLowerCase().includes(q)
       );
     });
-  }, [enquiries, search, statusFilter, courseFilter]);
+  }, [enquiries, search, typeFilter, statusFilter, courseFilter]);
 
   const openEditor = (item: EnquiryRecord) => {
     setEditingId(item.id);
@@ -173,6 +185,20 @@ export function AdminEnquiries({ enquiries, onChanged }: AdminEnquiriesProps) {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
+            <label htmlFor="admin-enq-type" className="sr-only">
+              Filter by enquiry type
+            </label>
+            <select
+              id="admin-enq-type"
+              value={typeFilter}
+              onChange={(e) => setTypeFilter(e.target.value)}
+              className="min-h-[44px] px-3 rounded-lg border border-rule bg-background text-ink text-sm font-semibold"
+            >
+              <option value="All">All types</option>
+              <option value="Free trial">Free trial ({freeTrialCount})</option>
+              <option value="General">General</option>
+            </select>
+
             <label htmlFor="admin-enq-status" className="sr-only">
               Filter by status
             </label>
@@ -357,6 +383,12 @@ export function AdminEnquiries({ enquiries, onChanged }: AdminEnquiriesProps) {
                       <h3 className="text-lg font-bold text-ink">
                         {item.childName} (Class {item.childClass})
                       </h3>
+                      {item.enquiryType === 'Free trial' && (
+                        <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-lg bg-accent-tint border border-accent-border text-accent-text">
+                          <CalendarCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          <span>Free trial</span>
+                        </span>
+                      )}
                       <span
                         className={`text-xs font-bold px-2.5 py-1 rounded-lg border ${
                           STATUS_STYLES[item.status]
@@ -364,6 +396,12 @@ export function AdminEnquiries({ enquiries, onChanged }: AdminEnquiriesProps) {
                       >
                         {item.status}
                       </span>
+                      {item.kitName && (
+                        <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-lg bg-primary-tint border border-primary/40 text-primary">
+                          <Box className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          <span>Kit: {item.kitName}</span>
+                        </span>
+                      )}
                       {item.registrationId && (
                         <span className="text-xs font-semibold text-success-dark">
                           Registered
@@ -399,7 +437,11 @@ export function AdminEnquiries({ enquiries, onChanged }: AdminEnquiriesProps) {
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <a
                       href={buildWhatsAppUrl(
-                        `Hello ${item.parentName}, thank you for enquiring about ${item.courseTitle} for ${item.childName} (Class ${item.childClass}) at Topper Shiksha.`
+                        `Hello ${item.parentName}, thank you for enquiring about ${
+                          item.kitName && item.courseTitle !== item.kitName
+                            ? `${item.courseTitle} (${item.kitName})`
+                            : item.courseTitle
+                        } for ${item.childName} (Class ${item.childClass}) at Topper Shiksha.`
                       )}
                       target="_blank"
                       rel="noopener noreferrer"
@@ -434,7 +476,7 @@ export function AdminEnquiries({ enquiries, onChanged }: AdminEnquiriesProps) {
                           type="button"
                           disabled={busyId === item.id}
                           onClick={() => handleDelete(item.id)}
-                          className="min-h-[44px] px-3 rounded-lg bg-error text-white text-sm font-semibold"
+                          className="min-h-[44px] px-3 rounded-lg bg-error text-white text-sm font-bold"
                         >
                           Confirm delete
                         </button>

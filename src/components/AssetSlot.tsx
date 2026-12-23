@@ -32,25 +32,21 @@ export function AssetSlot({
         aria-label={`${label} (missing file: ${expectedPath})`}
         className={`flex flex-col items-center justify-center text-center px-6 py-8 border border-dashed ${
           darkSurface
-            ? 'bg-white/10 border-white/30 text-white'
-            : 'bg-tint border-ink/25 text-ink'
+            ? 'bg-surface border-rule text-ink'
+            : 'bg-tint border-rule text-ink'
         } ${aspectClassName} ${className}`}
       >
         <ImageOff
-          className={`h-8 w-8 mb-3 shrink-0 ${darkSurface ? 'text-white/80' : 'text-ink-muted'}`}
+          className="h-8 w-8 mb-3 shrink-0 text-ink-muted"
           aria-hidden="true"
         />
         <p className="font-[var(--font-heading)] text-lg font-bold leading-snug">
           {label}
         </p>
-        <p className={`mt-1 text-sm leading-snug ${darkSurface ? 'text-white/85' : 'text-ink-muted'}`}>
+        <p className="mt-1 text-sm leading-snug text-ink-muted">
           Image placeholder — add file at
         </p>
-        <code
-          className={`mt-2 px-3 py-1 rounded-lg text-xs font-medium break-all ${
-            darkSurface ? 'bg-white/15 text-white' : 'bg-surface border border-rule text-ink'
-          }`}
-        >
+        <code className="mt-2 px-3 py-1 rounded-lg text-xs font-medium break-all bg-surface border border-rule text-ink">
           {expectedPath}
         </code>
       </div>
@@ -61,7 +57,7 @@ export function AssetSlot({
     <div
       className={`relative overflow-hidden ${
         darkSurface
-          ? 'bg-ink'
+          ? 'bg-tint'
           : fit === 'contain'
           ? 'bg-surface'
           : 'bg-tint'

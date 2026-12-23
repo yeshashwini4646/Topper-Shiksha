@@ -1,0 +1,317 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowRight, Building2, CalendarCheck, Check, Compass } from 'lucide-react';
+import type { CourseItem } from '../types';
+import { isSchoolPartnershipCourse } from '../utils/courseMeta';
+
+interface HomePromoSectionProps {
+  courses: CourseItem[];
+  onNavigate: (path: string) => void;
+  onBookTrialWithSelection: (courseSlug?: string, childClass?: string) => void;
+}
+
+const SKILL_TAGS = [
+  'Robotics',
+  'STEM',
+  'Vedic Maths',
+  'Python',
+  'Web Development',
+  'Design & Animation',
+] as const;
+
+interface ClassBand {
+  id: '1-4' | '5-7' | '8-10';
+  label: string;
+  classes: number[];
+  /** Default class value passed to the Free Trial form dropdown (Classes 3–12) */
+  defaultClass: string;
+}
+
+const CLASS_BANDS: ClassBand[] = [
+  { id: '1-4', label: '1–4', classes: [1, 2, 3, 4], defaultClass: '4' },
+  { id: '5-7', label: '5–7', classes: [5, 6, 7], defaultClass: '6' },
+  { id: '8-10', label: '8–10', classes: [8, 9, 10], defaultClass: '9' },
+];
+
+// Intentionally empty until confirmed by the site owner (no placeholders shown).
+const PROMO_TICKS: string[] = [];
+const PROMO_INFO_CARDS: Array<{ label: string; value: string }> = [];
+
+export function HomePromoSection({
+  courses,
+  onNavigate,
+  onBookTrialWithSelection,
+}: HomePromoSectionProps) {
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const [isVisible, setIsVisible] = useState(false);
+  const [selectedBandId, setSelectedBandId] = useState<ClassBand['id']>('5-7');
+  const [selectedCourseSlug, setSelectedCourseSlug] = useState<string>('');
+
+  // Light scroll-in reveal that respects prefers-reduced-motion
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      setIsVisible(true);
+      return;
+    }
+    const prefersReduced =
+      window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced || typeof IntersectionObserver === 'undefined') {
+      setIsVisible(true);
+      return;
+    }
+
+    const node = sectionRef.current;
+    if (!node) {
+      setIsVisible(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setIsVisible(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.12 }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  const activeBand =
+    CLASS_BANDS.find((b) => b.id === selectedBandId) || CLASS_BANDS[1];
+
+  const matchingCourses = useMemo(() => {
+    return courses.filter(
+      (course) =>
+        !isSchoolPartnershipCourse(course) &&
+        Array.isArray(course.classes) &&
+        course.classes.some((cls) => activeBand.classes.includes(cls))
+    );
+  }, [courses, activeBand]);
+
+  // Keep selected course valid when switching class bands or when courses load
+  useEffect(() => {
+    if (matchingCourses.length === 0) {
+      setSelectedCourseSlug('');
+      return;
+    }
+    const stillMatches = matchingCourses.some(
+      (c) => c.slug === selectedCourseSlug
+    );
+    if (!stillMatches) {
+      setSelectedCourseSlug(matchingCourses[0].slug);
+    }
+  }, [matchingCourses, selectedCourseSlug]);
+
+  const activeCourse =
+    matchingCourses.find((c) => c.slug === selectedCourseSlug) ||
+    matchingCourses[0] ||
+    null;
+
+  const handleBookTrial = () => {
+    onBookTrialWithSelection(activeCourse?.slug, activeBand.defaultClass);
+  };
+
+  return (
+    <section
+      ref={sectionRef}
+      aria-labelledby="home-promo-heading"
+      className="py-12 sm:py-16 lg:py-20 bg-tint text-ink border-t border-rule"
+    >
+      <div
+        className={`max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 transition-all duration-500 ease-out motion-reduce:transition-none motion-reduce:transform-none ${
+          isVisible
+            ? 'opacity-100 translate-y-0'
+            : 'opacity-0 translate-y-4 motion-reduce:opacity-100'
+        }`}
+      >
+        <div className="rounded-3xl bg-surface border border-rule shadow-soft p-6 sm:p-8 lg:p-10">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+            {/* Left side: Tags, heading, subline, optional ticks, and CTA buttons */}
+            <div className="lg:col-span-7 flex flex-col">
+              <div
+                className="flex flex-wrap items-center gap-2"
+                aria-label="Featured future skills"
+              >
+                {SKILL_TAGS.map((tag) => (
+                  <span
+                    key={tag}
+                    className="inline-flex items-center px-3 py-1 rounded-full bg-tint border border-rule text-xs font-bold text-primary"
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
+
+              <h2
+                id="home-promo-heading"
+                className="mt-4 text-3xl sm:text-4xl lg:text-[2.6rem] font-bold text-primary leading-[1.12] tracking-tight"
+              >
+                One Academy. Six Future Skills.
+              </h2>
+
+              <p className="mt-3 text-base sm:text-lg text-ink-muted leading-relaxed max-w-[54ch]">
+                Hands-on learning for school students. Build, code and create.
+              </p>
+
+              {PROMO_TICKS.length > 0 && (
+                <ul className="mt-5 space-y-2.5">
+                  {PROMO_TICKS.map((tick) => (
+                    <li
+                      key={tick}
+                      className="flex items-start gap-2.5 text-sm sm:text-base font-semibold text-ink"
+                    >
+                      <span className="mt-0.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-accent-tint border border-accent-border text-accent-text shrink-0">
+                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                      </span>
+                      <span>{tick}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {/* CTA buttons: full-width stacked on mobile, inline on larger screens */}
+              <div className="mt-7 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleBookTrial}
+                  className="btn-primary w-full sm:w-auto min-h-[50px] px-7 text-sm"
+                >
+                  <CalendarCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Book Free Trial</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onNavigate('/courses')}
+                  className="btn-secondary w-full sm:w-auto min-h-[50px] px-6 text-sm"
+                >
+                  <Compass className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Explore Courses</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onNavigate('/school-registration')}
+                  className="btn-secondary w-full sm:w-auto min-h-[50px] px-6 text-sm"
+                >
+                  <Building2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Register Your School</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Right side: optional 4 info cards + interactive class picker */}
+            <div className="lg:col-span-5 flex flex-col gap-5">
+              {PROMO_INFO_CARDS.length > 0 && (
+                <div className="grid grid-cols-2 gap-3">
+                  {PROMO_INFO_CARDS.map((card) => (
+                    <div
+                      key={card.label}
+                      className="rounded-2xl bg-tint border border-rule p-4"
+                    >
+                      <p className="text-xs font-bold uppercase tracking-wide text-ink-muted">
+                        {card.label}
+                      </p>
+                      <p className="mt-1 text-base sm:text-lg font-bold text-primary leading-snug">
+                        {card.value}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="rounded-2xl bg-tint border border-rule p-5">
+                <p className="text-sm font-bold text-ink">
+                  Pick your child’s class
+                </p>
+
+                <div
+                  role="group"
+                  aria-label="Pick your child's class"
+                  className="mt-3 grid grid-cols-3 gap-2"
+                >
+                  {CLASS_BANDS.map((band) => {
+                    const isActive = band.id === selectedBandId;
+                    return (
+                      <button
+                        key={band.id}
+                        type="button"
+                        aria-pressed={isActive}
+                        onClick={() => setSelectedBandId(band.id)}
+                        className={`min-h-[44px] px-3 rounded-xl text-sm font-bold border transition-all duration-150 cursor-pointer focus-visible:outline-primary ${
+                          isActive
+                            ? 'bg-primary text-white border-primary shadow-soft'
+                            : 'bg-surface text-ink border-rule hover:border-primary hover:text-primary'
+                        }`}
+                      >
+                        Class {band.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="mt-4" aria-live="polite">
+                  <p className="text-xs font-bold uppercase tracking-wide text-accent-text mb-2.5">
+                    Suitable courses for Class {activeBand.label}
+                  </p>
+
+                  {matchingCourses.length > 0 ? (
+                    <ul className="space-y-2">
+                      {matchingCourses.map((course) => {
+                        const isSelected = activeCourse?.slug === course.slug;
+                        return (
+                          <li key={course.slug}>
+                            <button
+                              type="button"
+                              aria-pressed={isSelected}
+                              onClick={() => setSelectedCourseSlug(course.slug)}
+                              className={`w-full text-left flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border transition-all duration-150 cursor-pointer focus-visible:outline-primary ${
+                                isSelected
+                                  ? 'bg-surface border-primary shadow-soft ring-1 ring-primary/20'
+                                  : 'bg-surface/80 border-rule hover:border-primary/60 hover:bg-surface'
+                              }`}
+                            >
+                              <div className="min-w-0">
+                                <p className="text-sm font-bold text-ink truncate">
+                                  {course.title}
+                                </p>
+                                <p className="text-xs text-ink-muted truncate">
+                                  {course.classRange}
+                                </p>
+                              </div>
+                              <span
+                                className={`inline-flex items-center gap-1 text-xs font-bold shrink-0 ${
+                                  isSelected ? 'text-primary' : 'text-ink-muted'
+                                }`}
+                              >
+                                {isSelected ? (
+                                  <>
+                                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                                    <span>Selected</span>
+                                  </>
+                                ) : (
+                                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                                )}
+                              </span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : (
+                    <p className="text-sm text-ink-muted bg-surface border border-rule rounded-xl px-3.5 py-3">
+                      Courses for this class group will appear here soon.
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

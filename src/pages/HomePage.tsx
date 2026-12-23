@@ -1,12 +1,22 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
+  Award,
+  Bot,
+  Calculator,
+  CalendarCheck,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Compass,
   MessageCircle,
   Phone,
+  PlayCircle,
+  Quote,
+  Star,
   Sun,
+  Users,
+  Wrench,
 } from 'lucide-react';
 import {
   buildWhatsAppUrl,
@@ -17,34 +27,90 @@ import {
   SITE_INFO,
   TRUST_STATS,
 } from '../data/siteData';
+import type { EnquiryType, GalleryItem, ReviewItem } from '../types';
 import { usePublicData } from '../contexts/PublicDataContext';
 import { AssetSlot } from '../components/AssetSlot';
 import { HeroVideo } from '../components/HeroVideo';
-import { CourseCard } from '../components/CourseCard';
+import { GroupedCoursesGrid } from '../components/GroupedCoursesGrid';
+import { CourseVisual } from '../components/CourseVisual';
 import { EnquiryForm } from '../components/EnquiryForm';
 import { LightboxModal } from '../components/LightboxModal';
+import { PhoneContact } from '../components/PhoneContact';
 import { LatestVideosSection } from '../components/LatestVideosSection';
+import { WaveDivider } from '../components/WaveDivider';
+import { AnimatedStat } from '../components/AnimatedStat';
+import { STUDENT_BUILD_ITEMS, WhatStudentsBuild } from '../components/WhatStudentsBuild';
+import { RoboticsKitsSection } from '../components/RoboticsKitsSection';
+import { GoogleRatingSection } from '../components/GoogleRatingSection';
+import { HomePromoSection } from '../components/HomePromoSection';
+import { ReviewVideosRow } from '../components/ReviewVideosRow';
 import { getAgeGroupLabel } from '../utils/courseMeta';
+import { isCourseGalleryItem } from '../utils/galleryFilter';
 import { usePageSeo } from '../utils/seo';
 
 interface HomePageProps {
   onNavigate: (path: string, hash?: string) => void;
-  onEnrol: (courseSlug?: string, childClass?: string) => void;
+  onEnrol: (courseSlug?: string, childClass?: string, type?: 'free-trial') => void;
+  onBookTrial: (courseSlug?: string) => void;
+  onEnquireKit: (kitName: string) => void;
 }
 
-export function HomePage({ onNavigate, onEnrol }: HomePageProps) {
+const STEP_ICONS = [Compass, CalendarCheck, PlayCircle, Award];
+
+const CLASS_TABS: Array<{ id: string; label: string; classes: number[] }> = [
+  { id: 'all', label: 'All Classes', classes: [] },
+  { id: '3-5', label: 'Classes 3–5', classes: [3, 4, 5] },
+  { id: '6-8', label: 'Classes 6–8', classes: [6, 7, 8] },
+  { id: '9-10', label: 'Classes 9–10', classes: [9, 10] },
+  { id: '11-12', label: 'Classes 11–12', classes: [11, 12] },
+];
+
+const CLASS_GROUPS: Array<{ id: string; label: string; classes: number[]; defaultClass: string }> = [
+  { id: '3-5', label: 'Classes 3–5', classes: [3, 4, 5], defaultClass: '3' },
+  { id: '6-8', label: 'Classes 6–8', classes: [6, 7, 8], defaultClass: '6' },
+  { id: '9-10', label: 'Classes 9–10', classes: [9, 10], defaultClass: '9' },
+  { id: '11-12', label: 'Classes 11–12', classes: [11, 12], defaultClass: '11' },
+];
+
+const FEATURED_STUDENT_REVIEW: ReviewItem = {
+  id: 'featured-presidency-painting-cca',
+  quote:
+    "Topper Shiksha's Painting CCA was my favorite class! I learned different painting techniques, explored new colors, and created my own artworks. It helped me express my creativity in a fun way!",
+  author: 'Student from Presidency School',
+  role: 'Student',
+  course: 'Painting CCA',
+  city: 'Bangalore',
+  type: 'student',
+  image: '/images/student%20feedback%204.png',
+  imageAlt: 'Student from Presidency School holding Topper Shiksha completion certificate',
+  rating: 5,
+};
+
+function isPlaceholderReview(item: ReviewItem): boolean {
+  const quote = (item.quote || '').toLowerCase();
+  const author = (item.author || '').toLowerCase();
+  return quote.includes('[placeholder') || author.includes('(placeholder)');
+}
+
+export function HomePage({ onNavigate, onEnrol, onBookTrial, onEnquireKit }: HomePageProps) {
   usePageSeo({
     title: 'Topper Shiksha – Empowering Young Minds',
     description:
       'We are a leading skill training institute with interactive teaching methods and skill-focused approach that ensures every student excels in academics and beyond.',
   });
 
-  const { courses, gallery, testimonials, videos, loading, error } = usePublicData();
+  const { courses, gallery, testimonials, reviewVideos, videos, kits, loading, error } = usePublicData();
   const [selectedClass, setSelectedClass] = useState<string>('');
   const [selectedInterest, setSelectedInterest] = useState<string>('');
+  const [activeClassTab, setActiveClassTab] = useState<string>('all');
+  const [activeClassGroupId, setActiveClassGroupId] = useState<string>('3-5');
   const [reviewIndex, setReviewIndex] = useState<number>(0);
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
-  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [finalFormType, setFinalFormType] = useState<EnquiryType>('General');
+  const [lightboxState, setLightboxState] = useState<{
+    items: GalleryItem[];
+    index: number;
+  } | null>(null);
 
   const hasPickerInput = Boolean(selectedClass || selectedInterest);
 
@@ -58,109 +124,212 @@ export function HomePage({ onNavigate, onEnrol }: HomePageProps) {
     });
   }, [courses, hasPickerInput, selectedClass, selectedInterest]);
 
-  const safeReviewIndex = testimonials.length > 0 ? reviewIndex % testimonials.length : 0;
-  const activeReview = testimonials[safeReviewIndex] || null;
+  const activeTabObj = CLASS_TABS.find((tab) => tab.id === activeClassTab) || CLASS_TABS[0];
+
+  const tabFilteredCourses = useMemo(() => {
+    if (activeTabObj.id === 'all' || activeTabObj.classes.length === 0) {
+      return courses;
+    }
+    return courses.filter((course) =>
+      course.classes.some((cls) => activeTabObj.classes.includes(cls))
+    );
+  }, [courses, activeTabObj]);
+
+  const visibleGallery = useMemo(
+    () => gallery.filter((item) => !isCourseGalleryItem(item)),
+    [gallery]
+  );
+
+  const touchStartXRef = useRef<number | null>(null);
+
+  // First review: Presidency School Painting CCA (photo 4), unless replaced in Admin.
+  // Additional reviews come strictly from real, non-placeholder approved admin records.
+  const reviewSlides = useMemo<ReviewItem[]>(() => {
+    const realAdminReviews = testimonials.filter((item) => !isPlaceholderReview(item));
+    const adminPhoto4Idx = realAdminReviews.findIndex((item) => {
+      const img = (item.image || '').toLowerCase();
+      return (
+        img.includes('student%20feedback%204.png') ||
+        img.includes('student feedback 4.png') ||
+        item.quote.toLowerCase().includes('painting cca')
+      );
+    });
+
+    if (adminPhoto4Idx >= 0) {
+      const first = realAdminReviews[adminPhoto4Idx];
+      const rest = realAdminReviews.filter((_, idx) => idx !== adminPhoto4Idx);
+      return [first, ...rest];
+    }
+
+    return [FEATURED_STUDENT_REVIEW, ...realAdminReviews];
+  }, [testimonials]);
+
+  const safeReviewIndex = reviewSlides.length > 0 ? reviewIndex % reviewSlides.length : 0;
+  const activeReview = reviewSlides[safeReviewIndex] || null;
 
   const handlePrevReview = () => {
-    if (testimonials.length === 0) return;
-    setReviewIndex((prev) => (prev - 1 + testimonials.length) % testimonials.length);
+    if (reviewSlides.length === 0) return;
+    setReviewIndex((prev) => (prev - 1 + reviewSlides.length) % reviewSlides.length);
   };
 
   const handleNextReview = () => {
-    if (testimonials.length === 0) return;
-    setReviewIndex((prev) => (prev + 1) % testimonials.length);
+    if (reviewSlides.length === 0) return;
+    setReviewIndex((prev) => (prev + 1) % reviewSlides.length);
+  };
+
+  const handleReviewTouchStart = (e: React.TouchEvent) => {
+    touchStartXRef.current = e.touches[0]?.clientX ?? null;
+  };
+
+  const handleReviewTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartXRef.current === null || reviewSlides.length <= 1) return;
+    const endX = e.changedTouches[0]?.clientX ?? touchStartXRef.current;
+    const diff = touchStartXRef.current - endX;
+    touchStartXRef.current = null;
+    if (Math.abs(diff) < 40) return;
+    if (diff > 0) {
+      handleNextReview();
+    } else {
+      handlePrevReview();
+    }
+  };
+
+  const scrollToCourses = () => {
+    const el = document.getElementById('courses');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else {
+      onNavigate('/courses');
+    }
   };
 
   return (
     <>
-      {/* 1. HERO — Rich deep navy-to-violet backdrop with framed video and 3 clear CTAs */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-nav via-[#2A1F5E] to-primary text-white">
-        {/* Subtle ambient geometric lighting (pure CSS, compositor-safe) */}
+      {/* 1. HERO (BRIGHT LIGHT) — Soft pastel ambient washes, sunny yellow underline, tilted video frame & floating skill badges */}
+      <section className="relative overflow-hidden bg-gradient-to-b from-[#F3F8FF] via-[#F7FAFF] to-[#FFFFFF] text-ink">
+        {/* Soft joyful ambient washes */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-24 -right-24 h-80 w-80 rounded-full bg-highlight/15 blur-3xl"
+          className="pointer-events-none absolute -top-24 -right-20 h-96 w-96 rounded-full bg-[#FFC93C]/20 blur-3xl"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -bottom-28 -left-20 h-72 w-72 rounded-full bg-button/15 blur-3xl"
+          className="pointer-events-none absolute top-1/3 -left-24 h-80 w-80 rounded-full bg-[#2EC4B6]/16 blur-3xl"
         />
 
-        <div className="relative max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-10 sm:pt-16 sm:pb-12 lg:pt-20 lg:pb-14">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+        <div className="relative max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-12 sm:pt-16 sm:pb-14 lg:pt-20 lg:pb-16">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 items-center">
             <div className="lg:col-span-6 flex flex-col">
-              <p className="text-sm sm:text-base font-semibold text-highlight tracking-wide">
+              <p className="text-sm sm:text-base font-bold text-accent-text tracking-wide">
                 Skill Training Institute · Classes 3 to 12 · Ages 8–18 yrs
               </p>
 
-              <h1 className="mt-3 text-[clamp(2.5rem,5vw,4rem)] font-bold leading-[1.06] tracking-tight text-white">
-                Empowering <span className="text-highlight">Young Minds</span>
+              <h1 className="mt-3 text-[clamp(2.75rem,6vw,4.5rem)] font-bold leading-[1.06] tracking-tight text-primary">
+                Empowering Young{' '}
+                <span className="relative inline-block text-primary">
+                  <span className="relative z-10">Minds</span>
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 220 18"
+                    fill="none"
+                    xmlns="http://www.w3.org/2000/svg"
+                    preserveAspectRatio="none"
+                    className="absolute left-0 -bottom-1.5 w-full h-3.5 sm:h-4 text-highlight pointer-events-none"
+                  >
+                    <path
+                      d="M3 13C55 4 140 2 217 11"
+                      stroke="currentColor"
+                      strokeWidth="6.5"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                </span>
               </h1>
 
-              <p className="mt-4 text-base sm:text-lg text-white/90 leading-relaxed max-w-[54ch]">
-                Hands-on skill training in Robotics, STEM, Vedic Maths, Coding, Design, and Web Development—designed to build real confidence in academics and beyond.
+              <p className="mt-5 text-base sm:text-lg text-ink-muted leading-relaxed max-w-[52ch]">
+                Hands-on live classes that help school students build real projects and confidence.
               </p>
 
-              {/* Three clear primary hero actions */}
+              {/* Hero CTAs led by warm orange (#FF8A3D) button */}
               <div className="mt-8 flex flex-wrap items-center gap-3 sm:gap-4">
                 <button
                   type="button"
-                  onClick={() => {
-                    const el = document.getElementById('courses');
-                    if (el) {
-                      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                    } else {
-                      onNavigate('/courses');
-                    }
-                  }}
-                  className="btn-primary min-h-[48px] px-6 shadow-soft"
+                  onClick={() => onBookTrial()}
+                  className="btn-primary min-h-[50px] px-7 text-sm"
                 >
-                  <span>Explore Courses</span>
+                  <CalendarCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Book Free Trial</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={scrollToCourses}
+                  className="btn-secondary min-h-[50px] px-7 text-sm"
+                >
+                  <span>Find a course</span>
                   <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => onEnrol()}
-                  className="inline-flex items-center justify-center gap-2 min-h-[48px] px-6 rounded-lg bg-highlight text-ink font-bold text-base leading-tight whitespace-nowrap hover:bg-[#F5BE28] active:scale-[0.98] transition-all duration-150 focus-visible:outline-white"
-                >
-                  <span>Enroll Now</span>
-                </button>
-
-                <button
-                  type="button"
                   onClick={() => onNavigate('/contact')}
-                  className="inline-flex items-center justify-center gap-2 min-h-[48px] px-6 rounded-lg border border-white/45 bg-white/10 text-white font-semibold text-base leading-tight whitespace-nowrap hover:bg-white/20 active:scale-[0.98] transition-all duration-150 focus-visible:outline-white"
+                  className="btn-secondary min-h-[50px] px-7 text-sm"
                 >
                   <Phone className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>Contact Us</span>
                 </button>
               </div>
 
-              <p className="mt-6 text-sm text-white/80">
+              <p className="mt-6 text-sm font-semibold text-ink-muted">
                 Live online &amp; campus batches · Project-based certificate on completion
               </p>
             </div>
 
-            {/* Right column: elevated 16:9 hero video without cropping */}
-            <div className="lg:col-span-6 flex flex-col items-center justify-center w-full">
-              <div className="w-full rounded-2xl p-1.5 bg-white/10 ring-1 ring-white/20 shadow-2xl">
-                <HeroVideo />
+            {/* Right column: Tilted rounded video frame with floating Robot & Maths badges */}
+            <div className="lg:col-span-6 relative px-2 sm:px-6 lg:px-4 pt-6 pb-8 lg:py-8">
+              {/* Floating skill badges (reduced-motion safe, never cover Play/Pause control) */}
+              <div
+                aria-hidden="true"
+                className="badge-float-1 absolute top-0 left-2 sm:left-3 z-20 inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-white text-ink shadow-soft border border-rule"
+              >
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-accent-tint border border-accent-border text-accent-text shrink-0">
+                  <Bot className="h-4 w-4" />
+                </span>
+                <span className="text-sm font-bold leading-none">Robot</span>
               </div>
-              <p className="mt-3 text-sm text-white/75 text-center">
-                Inside our interactive Robotics, Coding, STEM &amp; Design sessions
+
+              <div
+                aria-hidden="true"
+                className="badge-float-2 absolute top-2 sm:-top-1 right-2 sm:right-3 z-20 inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-white text-ink shadow-soft border border-rule"
+              >
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-highlight/25 border border-highlight/60 text-highlight-text shrink-0">
+                  <Calculator className="h-4 w-4" />
+                </span>
+                <span className="text-sm font-bold leading-none">Maths</span>
+              </div>
+
+              {/* Tilted rounded frame with soft blue shadow */}
+              <div className="relative z-10 w-full rounded-[28px] p-2 sm:p-2.5 bg-white border border-rule shadow-soft transition-transform duration-300 lg:rotate-[2.5deg] lg:hover:rotate-0 motion-reduce:rotate-0">
+                <div className="rounded-[20px] overflow-hidden">
+                  <HeroVideo />
+                </div>
+              </div>
+
+              <p className="mt-4 text-sm text-ink-muted text-center">
+                Inside our live interactive student sessions
               </p>
             </div>
           </div>
 
           {/* Full-width quick Find a course strip below the hero split */}
-          <div className="mt-10 lg:mt-12 rounded-2xl bg-surface text-ink border border-rule p-5 sm:p-6 shadow-2xl">
+          <div className="mt-10 lg:mt-12 rounded-2xl bg-white text-ink border border-rule p-5 sm:p-6 shadow-soft">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-end">
               <div className="lg:col-span-3">
-                <h2 className="text-xl font-bold text-ink leading-tight">
-                  Find a course
+                <h2 className="text-xl font-bold text-primary leading-tight">
+                  Quick course finder
                 </h2>
                 <p className="mt-1 text-sm text-ink-muted">
-                  Filter by your child’s class and interest
+                  Filter by class and interest
                 </p>
               </div>
 
@@ -297,27 +466,173 @@ export function HomePage({ onNavigate, onEnrol }: HomePageProps) {
         </div>
       </section>
 
-      {/* 2. STATS BAND — 270+ Schools · 150K+ Students · 18+ Cities */}
-      <section aria-label="Institute reach" className="bg-primary text-white">
-        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+      {/* PROMO SECTION — Interactive class picker & quick CTAs right below the hero */}
+      <HomePromoSection
+        courses={courses}
+        onNavigate={onNavigate}
+        onBookTrialWithSelection={(courseSlug, childClass) =>
+          onEnrol(courseSlug, childClass, 'free-trial')
+        }
+      />
+
+      {/* CLASSES SECTION — Interactive tabs for Classes 3–5, 6–8, 9–10, and 11–12 */}
+      <section id="classes" className="py-14 lg:py-20 bg-background text-ink border-t border-rule scroll-mt-20">
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+            <div className="max-w-2xl">
+              <p className="text-sm font-bold text-accent-text uppercase tracking-wide">
+                Classes
+              </p>
+              <h2 className="mt-2 text-3xl sm:text-4xl font-bold text-primary leading-tight">
+                Courses by class group
+              </h2>
+            </div>
+
+            <div
+              role="tablist"
+              aria-label="Choose a class group"
+              className="flex flex-wrap items-center gap-2"
+            >
+              {CLASS_GROUPS.map((group) => {
+                const isSelected = activeClassGroupId === group.id;
+                return (
+                  <button
+                    key={group.id}
+                    type="button"
+                    role="tab"
+                    id={`classes-tab-${group.id}`}
+                    aria-selected={isSelected}
+                    aria-controls={`classes-panel-${group.id}`}
+                    onClick={() => setActiveClassGroupId(group.id)}
+                    className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-bold whitespace-nowrap border transition-all duration-150 cursor-pointer ${
+                      isSelected
+                        ? 'bg-primary text-white border-primary shadow-soft'
+                        : 'bg-tint text-ink border-rule hover:border-primary hover:text-primary'
+                    }`}
+                  >
+                    {group.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {(() => {
+            const activeGroup =
+              CLASS_GROUPS.find((group) => group.id === activeClassGroupId) || CLASS_GROUPS[0];
+            const groupCourses = courses.filter((course) =>
+              course.classes.some((cls) => activeGroup.classes.includes(cls))
+            );
+
+            return (
+              <div
+                key={activeGroup.id}
+                role="tabpanel"
+                id={`classes-panel-${activeGroup.id}`}
+                aria-labelledby={`classes-tab-${activeGroup.id}`}
+                className="mt-8 menu-open-anim"
+              >
+                {loading ? (
+                  <div className="rounded-2xl bg-surface border border-rule p-10 text-center text-ink-muted">
+                    Loading courses...
+                  </div>
+                ) : groupCourses.length > 0 ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8">
+                    {groupCourses.map((course) => {
+                      const shortDescription = (course.outcomeSummary || course.overview || '').trim();
+                      const ageLabel = getAgeGroupLabel(course.classes, course.classRange);
+
+                      return (
+                        <article
+                          key={course.slug}
+                          className="group flex flex-col h-full rounded-2xl bg-surface border border-rule overflow-hidden shadow-soft transition-all duration-300 hover:-translate-y-1.5 hover:border-primary/50 hover:shadow-soft-hover motion-reduce:hover:translate-y-0"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => onNavigate(`/courses/${course.slug}`)}
+                            className="block w-full text-left overflow-hidden bg-tint cursor-pointer"
+                            aria-label={`View ${course.title} details`}
+                          >
+                            <div className="transition-transform duration-300 ease-out group-hover:scale-[1.05] motion-reduce:group-hover:scale-100">
+                              <CourseVisual course={course} className="aspect-[4/3]" />
+                            </div>
+                          </button>
+
+                          <div className="flex flex-1 flex-col p-6">
+                            <p className="text-sm font-bold text-accent-text tabular-nums">
+                              <span>{course.classRange}</span>
+                              {ageLabel && (
+                                <>
+                                  <span aria-hidden="true" className="mx-1.5 text-ink-muted">·</span>
+                                  <span className="text-ink-muted">{ageLabel}</span>
+                                </>
+                              )}
+                            </p>
+
+                            <h3 className="mt-2 text-2xl font-bold text-primary leading-snug">
+                              {course.title}
+                            </h3>
+
+                            {shortDescription && (
+                              <p className="mt-2 text-sm sm:text-[15px] text-ink-muted leading-relaxed line-clamp-2 flex-1">
+                                {shortDescription}
+                              </p>
+                            )}
+
+                            <div className="mt-6 pt-4 border-t border-rule flex items-center gap-2.5">
+                              <button
+                                type="button"
+                                onClick={() => onNavigate(`/courses/${course.slug}`)}
+                                className="btn-secondary flex-1 min-h-[44px] px-3 text-xs"
+                              >
+                                <span>View details</span>
+                                <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => onEnrol(course.slug, activeGroup.defaultClass)}
+                                className="btn-primary flex-1 min-h-[44px] px-3 text-xs"
+                              >
+                                Register
+                              </button>
+                            </div>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="rounded-2xl bg-surface border border-rule p-10 text-center text-ink-muted">
+                    No courses available for {activeGroup.label} right now.
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+        </div>
+      </section>
+
+      {/* 2. STATS BAND — Counts up once when scrolled into view */}
+      <section aria-label="Institute reach" className="bg-tint text-ink border-y border-rule">
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 sm:gap-8 text-center">
             {TRUST_STATS.map((stat, idx) => (
               <div
                 key={stat.label}
                 className={
                   idx > 0
-                    ? 'sm:border-l sm:border-white/20 pt-6 sm:pt-0 border-t sm:border-t-0 border-white/20'
+                    ? 'sm:border-l sm:border-rule pt-6 sm:pt-0 border-t sm:border-t-0 border-rule'
                     : ''
                 }
               >
-                <p className="font-[var(--font-heading)] text-4xl sm:text-5xl font-bold text-highlight tabular-nums leading-none">
-                  {stat.value}
+                <p className="font-[var(--font-heading)] text-4xl sm:text-5xl lg:text-6xl font-bold text-primary leading-none">
+                  <AnimatedStat value={stat.value} />
                 </p>
-                <p className="mt-2 text-base sm:text-lg font-semibold text-white">
+                <p className="mt-2 text-base sm:text-lg font-semibold text-ink">
                   {stat.label}
                 </p>
                 {stat.note && (
-                  <p className="text-sm text-white/80">{stat.note}</p>
+                  <p className="text-sm text-ink-muted">{stat.note}</p>
                 )}
               </div>
             ))}
@@ -325,18 +640,38 @@ export function HomePage({ onNavigate, onEnrol }: HomePageProps) {
         </div>
       </section>
 
-      {/* 2b. ENROLL YOUR CHILD — Illustration beside text on desktop, below on mobile */}
-      <section className="py-16 lg:py-20 bg-surface border-b border-rule">
+      <WaveDivider topColor="#F3F8FF" bottomColor="#FFFFFF" />
+
+      {/* 3. ENROLL YOUR CHILD (WHITE SECTION) */}
+      <section className="py-16 lg:py-20 bg-background text-ink">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
             <div className="lg:col-span-6">
-              <p className="text-base font-semibold text-highlight-text">Start Learning</p>
-              <h2 className="mt-2 text-3xl sm:text-4xl font-bold text-ink leading-tight">
+              <p className="text-sm font-bold text-accent-text uppercase tracking-wide">
+                Start Learning
+              </p>
+              <h2 className="mt-2 text-3xl sm:text-4xl font-bold text-primary leading-tight">
                 Enroll Your Child
               </h2>
-              <p className="mt-4 text-base sm:text-lg text-ink-muted leading-relaxed max-w-[52ch]">
-                Help your child build confidence in robotics, coding, maths, and design through fun, guided sessions made for school students.
+              <p className="mt-4 text-base sm:text-lg text-ink-muted leading-relaxed max-w-[46ch]">
+                Fun, guided live sessions for Classes 3 to 12.
               </p>
+
+              <ul className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-[520px]">
+                <li className="flex items-center gap-2.5 rounded-xl bg-tint border border-rule px-3.5 py-2.5 text-sm font-bold text-ink">
+                  <Users className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
+                  <span>Live classes</span>
+                </li>
+                <li className="flex items-center gap-2.5 rounded-xl bg-tint border border-rule px-3.5 py-2.5 text-sm font-bold text-ink">
+                  <Wrench className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
+                  <span>Hands-on builds</span>
+                </li>
+                <li className="flex items-center gap-2.5 rounded-xl bg-tint border border-rule px-3.5 py-2.5 text-sm font-bold text-ink">
+                  <Award className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
+                  <span>Certified</span>
+                </li>
+              </ul>
+
               <div className="mt-8 flex flex-wrap items-center gap-4">
                 <button
                   type="button"
@@ -350,39 +685,83 @@ export function HomePage({ onNavigate, onEnrol }: HomePageProps) {
             </div>
 
             <div className="lg:col-span-6 flex items-center justify-center">
-              <img
-                src="/images/home-illustration.svg"
-                alt="A friendly robot with books, code and maths symbols"
-                width={800}
-                height={600}
-                className="w-full max-w-[520px] h-auto rounded-2xl"
-              />
+              <div className="rounded-2xl bg-tint border border-rule p-3 shadow-soft">
+                <img
+                  src="/images/home-illustration.svg"
+                  alt="A friendly robot with books, code and maths symbols"
+                  width={800}
+                  height={600}
+                  loading="lazy"
+                  className="w-full max-w-[520px] h-auto rounded-xl"
+                />
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 3. COURSES — Light canvas, each card softly tinted with its own hue */}
-      <section id="courses" className="py-16 lg:py-24 bg-background scroll-mt-20">
+      <WaveDivider topColor="#FFFFFF" bottomColor="#F3F8FF" flip />
+
+      {/* 4. COURSES WITH "CHOOSE YOUR CLASS" TABS (SOFT BLUE TINT) */}
+      <section id="courses" className="py-16 lg:py-24 bg-tint scroll-mt-20">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-12">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
             <div className="max-w-2xl">
-              <p className="text-base font-semibold text-highlight-text">Curriculum</p>
-              <h2 className="mt-2 text-3xl sm:text-4xl font-bold text-ink leading-tight">
+              <p className="text-sm font-bold text-accent-text uppercase tracking-wide">Curriculum</p>
+              <h2 className="mt-2 text-3xl sm:text-4xl font-bold text-primary leading-tight">
                 Skill courses built for school students
               </h2>
               <p className="mt-2 text-base text-ink-muted leading-relaxed">
-                Explore each track by age group, description, learning outcomes, and hands-on projects.
+                Pick a class below to explore matching skill tracks.
               </p>
             </div>
             <button
               type="button"
               onClick={() => onNavigate('/courses')}
-              className="inline-flex items-center gap-2 min-h-[44px] text-base font-semibold text-ink underline underline-offset-4 hover:text-ink-soft shrink-0 self-start sm:self-end"
+              className="inline-flex items-center gap-2 min-h-[44px] text-base font-bold text-primary underline underline-offset-4 hover:text-primary-hover shrink-0 self-start sm:self-end"
             >
               <span>Filter all courses</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </button>
+          </div>
+
+          {/* Interactive "Choose your class" tabs */}
+          <div className="mb-10">
+            <p className="text-sm font-bold text-ink mb-3">Choose your class</p>
+            <div
+              role="tablist"
+              aria-label="Filter courses by school class"
+              className="flex flex-wrap items-center gap-2 p-1.5 rounded-2xl bg-white border border-rule shadow-soft w-fit max-w-full"
+            >
+              {CLASS_TABS.map((tab) => {
+                const isActive = tab.id === activeClassTab;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => setActiveClassTab(tab.id)}
+                    className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-bold whitespace-nowrap transition-all duration-150 cursor-pointer ${
+                      isActive
+                        ? 'bg-primary text-white shadow-soft'
+                        : 'text-ink hover:bg-tint hover:text-primary'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+            {!loading && !error && courses.length > 0 && (
+              <p className="mt-3 text-sm font-semibold text-ink-muted tabular-nums" aria-live="polite">
+                {activeTabObj.id === 'all'
+                  ? `Showing all ${tabFilteredCourses.length} courses`
+                  : `Showing ${tabFilteredCourses.length} suitable ${
+                      tabFilteredCourses.length === 1 ? 'course' : 'courses'
+                    } for ${activeTabObj.label}`}
+              </p>
+            )}
           </div>
 
           {error ? (
@@ -393,16 +772,23 @@ export function HomePage({ onNavigate, onEnrol }: HomePageProps) {
             <div className="rounded-2xl bg-surface border border-rule p-10 text-center text-ink-muted">
               Loading courses...
             </div>
+          ) : tabFilteredCourses.length > 0 ? (
+            <GroupedCoursesGrid
+              courses={tabFilteredCourses}
+              onViewDetails={(slug) => onNavigate(`/courses/${slug}`)}
+            />
           ) : courses.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8 items-stretch">
-              {courses.map((course) => (
-                <CourseCard
-                  key={course.slug}
-                  course={course}
-                  onViewDetails={(slug) => onNavigate(`/courses/${slug}`)}
-                  onEnquire={(slug) => onEnrol(slug)}
-                />
-              ))}
+            <div className="rounded-2xl bg-surface border border-rule p-10 text-center shadow-soft">
+              <p className="text-lg font-bold text-ink">
+                No courses listed specifically for {activeTabObj.label}
+              </p>
+              <button
+                type="button"
+                onClick={() => setActiveClassTab('all')}
+                className="mt-4 btn-primary min-h-[44px]"
+              >
+                Show all courses
+              </button>
             </div>
           ) : (
             <div className="rounded-2xl bg-surface border border-rule p-10 text-center text-ink-muted">
@@ -410,15 +796,17 @@ export function HomePage({ onNavigate, onEnrol }: HomePageProps) {
             </div>
           )}
 
-          <div className="mt-12 rounded-2xl bg-tint border border-rule p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+          <div className="mt-12 rounded-2xl bg-white border border-rule p-6 sm:p-8 shadow-soft flex flex-col sm:flex-row sm:items-center justify-between gap-6">
             <div className="flex items-start gap-4">
-              <Sun className="h-6 w-6 text-ink shrink-0 mt-1" aria-hidden="true" />
+              <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-highlight/25 border border-highlight/50 text-highlight-text shrink-0 mt-0.5">
+                <Sun className="h-5 w-5" aria-hidden="true" />
+              </span>
               <div>
-                <h3 className="text-2xl font-bold text-ink leading-snug">
+                <h3 className="text-2xl font-bold text-primary leading-snug">
                   School-holiday Summer Camp
                 </h3>
                 <p className="mt-1 text-base text-ink-muted">
-                  Short 10–12 day workshops combining solar models, robotics, maths games, and design.
+                  Short 10–12 day holiday workshops packed with fun projects.
                 </p>
               </div>
             </div>
@@ -434,27 +822,33 @@ export function HomePage({ onNavigate, onEnrol }: HomePageProps) {
         </div>
       </section>
 
-      {/* 4. MERGED WHY US & CERTIFICATE SECTION */}
+      <WaveDivider topColor="#F3F8FF" bottomColor="#FFFFFF" />
+
+      {/* 5. WHAT STUDENTS BUILD (WHITE) — Uses only user-uploaded images */}
+      <WhatStudentsBuild
+        onExploreCourses={() => onNavigate('/courses')}
+        onInspectItem={(_item, index) =>
+          setLightboxState({ items: STUDENT_BUILD_ITEMS, index })
+        }
+      />
+
+      <WaveDivider topColor="#FFFFFF" bottomColor="#F3F8FF" flip />
+
+      {/* 5b. ROBOTICS KIT SHOWCASE (SOFT BLUE TINT) */}
+      <RoboticsKitsSection kits={kits} loading={loading} error={error} onEnquireKit={onEnquireKit} />
+
+      <WaveDivider topColor="#F3F8FF" bottomColor="#FFFFFF" />
+
+      {/* 6. SIMPLIFIED CERTIFICATE SECTION (WHITE) */}
       <section
         id="why-us"
-        className="py-16 lg:py-24 bg-surface border-y border-rule scroll-mt-20"
+        className="py-16 lg:py-24 bg-background text-ink scroll-mt-20"
       >
         <span id="certificate" className="sr-only" aria-hidden="true" />
-        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-x-12 lg:gap-y-6 items-start">
-            {/* Heading: 1st on mobile, top-right on desktop */}
-            <div className="lg:col-span-6 lg:col-start-7 lg:row-start-1">
-              <p className="text-base font-semibold text-highlight-text">
-                Guaranteed and Certified
-              </p>
-              <h2 className="mt-2 text-3xl sm:text-4xl font-bold text-ink leading-tight">
-                Robotics, Coding, Communication &amp; Creativity all in one place.
-              </h2>
-            </div>
-
-            {/* Certificate image: 2nd on mobile, left side spanning both rows on desktop */}
-            <div className="lg:col-span-6 lg:col-start-1 lg:row-start-1 lg:row-span-2 lg:self-center">
-              <div className="rounded-2xl overflow-hidden border border-rule bg-background shadow-soft">
+        <div className="max-w-[1080px] mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+            <div className="lg:col-span-6 order-2 lg:order-1">
+              <div className="rounded-2xl overflow-hidden border border-rule bg-tint p-2 shadow-soft">
                 <AssetSlot
                   src={SITE_INFO.certificateImage}
                   alt={SITE_INFO.certificateImageAlt}
@@ -465,46 +859,29 @@ export function HomePage({ onNavigate, onEnrol }: HomePageProps) {
               </div>
             </div>
 
-            {/* Numbered points: 3rd on mobile, bottom-right on desktop */}
-            <dl className="lg:col-span-6 lg:col-start-7 lg:row-start-2 divide-y divide-rule">
-              <div className="py-6 first:pt-2 lg:first:pt-0 flex gap-5">
-                <span className="font-[var(--font-heading)] text-2xl font-bold text-highlight-text tabular-nums shrink-0 mt-0.5">
-                  01
-                </span>
-                <div>
-                  <dt className="text-xl font-bold text-ink leading-snug">
-                    Expert Teachers
-                  </dt>
-                  <dd className="mt-2 text-base text-ink-muted leading-relaxed">
-                    Our educators are carefully selected for their experience, expertise, and passion for teaching. These professionals not only know their subjects inside and out but also have the skills to make learning both enjoyable and accessible.
-                  </dd>
-                </div>
+            <div className="lg:col-span-6 order-1 lg:order-2">
+              <div className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-highlight/25 border border-highlight/60 text-highlight-text mb-4">
+                <Award className="h-6 w-6" aria-hidden="true" />
               </div>
-
-              <div className="py-6 last:pb-0 flex gap-5">
-                <span className="font-[var(--font-heading)] text-2xl font-bold text-highlight-text tabular-nums shrink-0 mt-0.5">
-                  02
-                </span>
-                <div>
-                  <dt className="text-xl font-bold text-ink leading-snug">
-                    Fun &amp; Interactive Classes
-                  </dt>
-                  <dd className="mt-2 text-base text-ink-muted leading-relaxed">
-                    Forget the dull, monotonous lectures! We believe in making learning exciting and engaging. Our classes are designed around hands-on activities, interactive games, and real-world projects that connect theory with practical experience.
-                  </dd>
-                </div>
-              </div>
-            </dl>
+              <h2 className="text-3xl sm:text-4xl font-bold text-primary leading-tight">
+                Verified Completion Certificate
+              </h2>
+              <p className="mt-3 text-base sm:text-lg text-ink-muted leading-relaxed max-w-[42ch]">
+                Every student earns a certificate after completing their final project.
+              </p>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* 6. 4-STEP TIMELINE */}
-      <section className="py-16 lg:py-24 bg-tint border-y border-rule">
+      <WaveDivider topColor="#FFFFFF" bottomColor="#F3F8FF" flip />
+
+      {/* 7. 4-STEP TIMELINE (SOFT BLUE TINT) */}
+      <section className="py-16 lg:py-24 bg-tint text-ink">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl mb-12">
-            <p className="text-base font-semibold text-success-dark">How it works</p>
-            <h2 className="mt-2 text-3xl sm:text-4xl font-bold text-ink leading-tight">
+            <p className="text-sm font-bold text-accent-text uppercase tracking-wide">How it works</p>
+            <h2 className="mt-2 text-3xl sm:text-4xl font-bold text-primary leading-tight">
               Four simple steps from enquiry to certificate
             </h2>
           </div>
@@ -520,158 +897,221 @@ export function HomePage({ onNavigate, onEnrol }: HomePageProps) {
             />
 
             <ol className="relative grid grid-cols-1 lg:grid-cols-4 gap-8">
-              {HOW_IT_WORKS_STEPS.map((step) => (
-                <li key={step.number} className="relative flex lg:flex-col gap-6 lg:gap-4">
-                  <span className="relative z-10 inline-flex items-center justify-center h-12 w-12 rounded-lg bg-primary text-highlight font-[var(--font-heading)] text-lg font-bold tabular-nums shrink-0 shadow-soft">
-                    {step.number}
-                  </span>
-                  <div>
-                    <h3 className="text-xl font-bold text-ink leading-snug">
-                      {step.title}
-                    </h3>
-                    <p className="mt-2 text-base text-ink-muted leading-relaxed">
-                      {step.description}
-                    </p>
-                  </div>
-                </li>
-              ))}
+              {HOW_IT_WORKS_STEPS.map((step, idx) => {
+                const StepIcon = STEP_ICONS[idx % STEP_ICONS.length];
+                return (
+                  <li key={step.number} className="relative flex lg:flex-col gap-5 lg:gap-4">
+                    <div className="relative z-10 inline-flex items-center gap-2 shrink-0">
+                      <span className="inline-flex items-center justify-center h-12 w-12 rounded-xl bg-primary text-white font-[var(--font-heading)] text-lg font-bold tabular-nums shadow-soft">
+                        {step.number}
+                      </span>
+                      <span className="hidden lg:inline-flex items-center justify-center h-10 w-10 rounded-xl bg-accent-tint border border-accent-border text-accent-text">
+                        <StepIcon className="h-5 w-5" aria-hidden="true" />
+                      </span>
+                    </div>
+                    <div>
+                      <h3 className="text-xl font-bold text-primary leading-snug">
+                        {step.title}
+                      </h3>
+                      <p className="mt-1.5 text-sm sm:text-base text-ink-muted leading-relaxed line-clamp-2">
+                        {step.description}
+                      </p>
+                    </div>
+                  </li>
+                );
+              })}
             </ol>
           </div>
         </div>
       </section>
 
-      {/* 7. REVIEW SLIDER WITH MANUAL CONTROLS */}
-      <section id="reviews" className="py-16 lg:py-24 bg-background scroll-mt-20">
-        <div className="max-w-[960px] mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
-            <div className="max-w-2xl">
-              <p className="text-base font-semibold text-highlight-text">Students Feedback</p>
-              <h2 className="mt-2 text-3xl sm:text-4xl font-bold text-ink leading-tight">
+      <WaveDivider topColor="#F3F8FF" bottomColor="#0B0B0D" />
+
+      {/* 8. STUDENTS FEEDBACK SECTION (BLACK) — Reused existing #reviews section */}
+      <section id="reviews" className="py-16 lg:py-24 bg-[#0B0B0D] text-white scroll-mt-20">
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+            {/* Left column: red quote icon, label, heading, copy, 99% stat */}
+            <div className="lg:col-span-5">
+              <div className="flex items-center gap-3">
+                <Quote
+                  className="h-9 w-9 text-[#E53935] fill-[#E53935] shrink-0"
+                  aria-hidden="true"
+                />
+                <p className="text-sm sm:text-base font-bold text-[#EF5350] uppercase tracking-wider">
+                  Students Feedback
+                </p>
+              </div>
+
+              <h2 className="mt-4 text-3xl sm:text-4xl lg:text-[2.6rem] font-bold text-white leading-[1.14]">
                 Hear From Our Students
               </h2>
-              <p className="mt-3 text-base sm:text-lg text-ink-muted leading-relaxed">
+
+              <p className="mt-4 text-base text-white/80 leading-relaxed">
                 Discover what our young learners have to say about their exciting journey with Topper Shiksha — real experiences, real growth, and real fun in every class!
               </p>
+
+              <div className="mt-8 pt-6 border-t border-white/15 inline-flex items-baseline gap-4">
+                <p className="font-[var(--font-heading)] text-5xl sm:text-6xl font-bold text-[#FFC93C] leading-none">
+                  <AnimatedStat value="99%" />
+                </p>
+                <p className="text-sm sm:text-base font-semibold text-white/85 max-w-[190px] leading-snug">
+                  Student&apos;s Complete Course Successfully
+                </p>
+              </div>
             </div>
 
-            <div className="rounded-2xl bg-primary text-white px-6 py-5 shadow-soft shrink-0 md:text-right">
-              <p className="font-[var(--font-heading)] text-5xl sm:text-6xl font-bold text-highlight leading-none tabular-nums">
-                99%
-              </p>
-              <p className="mt-2 text-sm sm:text-base font-semibold text-white/95 max-w-[200px]">
-                Students complete the course successfully
-              </p>
+            {/* Right column: swipeable review slider (photo left on desktop, above text on mobile) */}
+            <div className="lg:col-span-7">
+              {loading && reviewSlides.length === 0 ? (
+                <div className="rounded-2xl bg-[#16161A] border border-white/15 p-8 text-center text-white/75">
+                  Loading reviews...
+                </div>
+              ) : activeReview ? (
+                <div
+                  className="rounded-2xl bg-[#16161A] border border-white/15 p-5 sm:p-7 shadow-soft select-none"
+                  aria-live="polite"
+                  onTouchStart={handleReviewTouchStart}
+                  onTouchEnd={handleReviewTouchEnd}
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-6 items-center">
+                    {activeReview.image && (
+                      <div className="sm:col-span-5 max-w-[260px] mx-auto sm:mx-0 w-full">
+                        <div className="rounded-2xl overflow-hidden bg-[#E7ECEA] border border-white/15 aspect-[4/5]">
+                          <img
+                            src={activeReview.image}
+                            alt={activeReview.imageAlt || activeReview.author}
+                            className="h-full w-full object-contain object-bottom"
+                            loading="lazy"
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    <div
+                      className={
+                        activeReview.image
+                          ? 'sm:col-span-7 flex flex-col justify-between'
+                          : 'sm:col-span-12 flex flex-col justify-between'
+                      }
+                    >
+                      <blockquote className="flex flex-col justify-between">
+                        <p className="font-[var(--font-heading)] text-lg sm:text-xl font-semibold text-white leading-relaxed">
+                          “{activeReview.quote}”
+                        </p>
+
+                        {typeof activeReview.rating === 'number' &&
+                          activeReview.rating >= 1 &&
+                          activeReview.rating <= 5 && (
+                            <div
+                              className="mt-4 inline-flex items-center gap-1"
+                              role="img"
+                              aria-label={`Rated ${activeReview.rating} out of 5 stars`}
+                            >
+                              {[1, 2, 3, 4, 5].map((starIdx) => (
+                                <Star
+                                  key={starIdx}
+                                  className={`h-5 w-5 ${
+                                    starIdx <= activeReview.rating!
+                                      ? 'text-[#FFC93C] fill-[#FFC93C]'
+                                      : 'text-white/25'
+                                  }`}
+                                  aria-hidden="true"
+                                />
+                              ))}
+                            </div>
+                          )}
+
+                        <footer className="mt-5 pt-4 border-t border-white/15">
+                          <p className="text-base font-bold text-white">{activeReview.author}</p>
+                          <p className="text-sm font-semibold text-[#FF8A3D] mt-0.5">
+                            {activeReview.course}
+                          </p>
+                        </footer>
+                      </blockquote>
+                    </div>
+                  </div>
+
+                  {reviewSlides.length > 1 && (
+                    <div className="mt-6 pt-4 border-t border-white/10 flex items-center justify-between gap-4">
+                      <div className="flex items-center gap-2" role="tablist" aria-label="Select review">
+                        {reviewSlides.map((review, idx) => {
+                          const isCurrent = idx === safeReviewIndex;
+                          return (
+                            <button
+                              key={review.id}
+                              type="button"
+                              role="tab"
+                              aria-selected={isCurrent}
+                              aria-label={`Show review ${idx + 1} of ${reviewSlides.length}`}
+                              onClick={() => setReviewIndex(idx)}
+                              className={`h-2.5 rounded-full transition-all duration-150 cursor-pointer ${
+                                isCurrent ? 'w-7 bg-[#E53935]' : 'w-2.5 bg-white/30 hover:bg-white/60'
+                              }`}
+                            />
+                          );
+                        })}
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={handlePrevReview}
+                          aria-label="Previous review"
+                          className="inline-flex items-center justify-center h-10 w-10 rounded-full border border-white/20 bg-white/5 text-white hover:bg-[#E53935] hover:border-[#E53935] transition-colors cursor-pointer"
+                        >
+                          <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleNextReview}
+                          aria-label="Next review"
+                          className="inline-flex items-center justify-center h-10 w-10 rounded-full border border-white/20 bg-white/5 text-white hover:bg-[#E53935] hover:border-[#E53935] transition-colors cursor-pointer"
+                        >
+                          <ChevronRight className="h-5 w-5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : error ? (
+                <div className="rounded-2xl bg-[#16161A] border border-red-500/40 p-8 text-center text-red-400 font-semibold">
+                  {error}
+                </div>
+              ) : null}
             </div>
           </div>
 
-          {testimonials.length > 1 && (
-            <div className="flex items-center justify-end gap-2 mb-4">
-              <button
-                type="button"
-                onClick={handlePrevReview}
-                aria-label="Previous review"
-                className="inline-flex items-center justify-center h-11 w-11 rounded-lg border border-rule bg-surface text-ink hover:bg-tint active:scale-[0.96] transition-all"
-              >
-                <ChevronLeft className="h-5 w-5" />
-              </button>
-              <span className="min-w-[48px] text-center text-sm font-semibold text-ink tabular-nums">
-                {safeReviewIndex + 1} / {testimonials.length}
-              </span>
-              <button
-                type="button"
-                onClick={handleNextReview}
-                aria-label="Next review"
-                className="inline-flex items-center justify-center h-11 w-11 rounded-lg border border-rule bg-surface text-ink hover:bg-tint active:scale-[0.96] transition-all"
-              >
-                <ChevronRight className="h-5 w-5" />
-              </button>
-            </div>
-          )}
+          <div className="mt-10">
+            <GoogleRatingSection />
+            <ReviewVideosRow items={reviewVideos} />
+          </div>
 
-          {loading ? (
-            <div className="rounded-2xl bg-surface border border-rule p-8 text-center text-ink-muted">
-              Loading approved reviews...
-            </div>
-          ) : activeReview ? (
-            <div
-              className="rounded-2xl bg-surface border border-rule p-6 sm:p-8 shadow-soft"
-              aria-live="polite"
+          <div className="mt-10 flex justify-center">
+            <button
+              type="button"
+              onClick={() => onBookTrial()}
+              className="btn-primary w-full sm:w-auto min-h-[50px] px-8 text-sm"
             >
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-6 sm:gap-8 items-center">
-                {activeReview.image && (
-                  <div className="md:col-span-5 lg:col-span-4 max-w-[280px] mx-auto md:mx-0 w-full">
-                    <div className="rounded-2xl overflow-hidden border border-rule bg-tint">
-                      <AssetSlot
-                        src={activeReview.image}
-                        alt={activeReview.imageAlt || activeReview.author}
-                        label={activeReview.author}
-                        aspectClassName="aspect-[4/5]"
-                        fit="contain"
-                      />
-                    </div>
-                  </div>
-                )}
-
-                <div className={activeReview.image ? 'md:col-span-7 lg:col-span-8' : 'md:col-span-12'}>
-                  <blockquote className="min-h-[120px] sm:min-h-[160px] flex flex-col justify-between">
-                    <p className="font-[var(--font-heading)] text-xl sm:text-2xl font-semibold text-ink leading-relaxed">
-                      “{activeReview.quote}”
-                    </p>
-                    <footer className="mt-6 pt-6 border-t border-rule flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                      <div>
-                        <p className="text-base font-bold text-ink">{activeReview.author}</p>
-                        <p className="text-base text-ink-muted">
-                          {activeReview.role} · {activeReview.course} · {activeReview.city}
-                        </p>
-                      </div>
-                    </footer>
-                  </blockquote>
-                </div>
-              </div>
-
-              {testimonials.length > 1 && (
-                <div className="mt-6 flex items-center gap-2" role="tablist" aria-label="Select review">
-                  {testimonials.map((review, idx) => {
-                    const isCurrent = idx === safeReviewIndex;
-                    return (
-                      <button
-                        key={review.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={isCurrent}
-                        aria-label={`Show review ${idx + 1} of ${testimonials.length}`}
-                        onClick={() => setReviewIndex(idx)}
-                        className={`h-2.5 rounded-lg transition-all duration-150 ${
-                          isCurrent ? 'w-8 bg-primary' : 'w-2.5 bg-rule hover:bg-ink-muted'
-                        }`}
-                      />
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          ) : error ? (
-            <div className="rounded-2xl bg-surface border border-error/40 p-8 text-center text-error font-semibold">
-              {error}
-            </div>
-          ) : (
-            <div className="rounded-2xl bg-surface border border-rule p-8 text-center text-ink-muted">
-              Reviews coming soon
-            </div>
-          )}
+              <CalendarCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Book Free Trial</span>
+            </button>
+          </div>
         </div>
       </section>
 
-      {/* 8. PHOTO GALLERY WITH LIGHTBOX */}
-      <section id="gallery" className="py-16 lg:py-24 bg-tint border-y border-rule scroll-mt-20">
+      <WaveDivider topColor="#0B0B0D" bottomColor="#F3F8FF" flip />
+
+      {/* 9. PHOTO GALLERY WITH LIGHTBOX (SOFT BLUE TINT) */}
+      <section id="gallery" className="py-16 lg:py-24 bg-tint text-ink scroll-mt-20">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl mb-12">
-            <p className="text-base font-semibold text-success-dark">Gallery</p>
-            <h2 className="mt-2 text-3xl sm:text-4xl font-bold text-ink leading-tight">
-              Courses and student certificates
+            <p className="text-sm font-bold text-accent-text uppercase tracking-wide">Gallery</p>
+            <h2 className="mt-2 text-3xl sm:text-4xl font-bold text-primary leading-tight">
+              Student Certificates &amp; Moments
             </h2>
             <p className="mt-2 text-base text-ink-muted">
-              Tap any item to inspect it larger with keyboard or button controls.
+              Tap any photo to view it full screen.
             </p>
           </div>
 
@@ -679,27 +1119,29 @@ export function HomePage({ onNavigate, onEnrol }: HomePageProps) {
             <div className="rounded-2xl bg-surface border border-rule p-10 text-center text-ink-muted">
               Loading gallery...
             </div>
-          ) : gallery.length > 0 ? (
+          ) : visibleGallery.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {gallery.map((item, idx) => (
+              {visibleGallery.map((item, idx) => (
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setLightboxIndex(idx)}
-                  className="group h-full flex flex-col rounded-2xl overflow-hidden bg-surface border border-rule text-left shadow-soft transition-all duration-200 hover:-translate-y-0.5 hover:shadow-soft-hover"
+                  onClick={() => setLightboxState({ items: visibleGallery, index: idx })}
+                  className="group h-full flex flex-col rounded-2xl overflow-hidden bg-surface border border-rule text-left shadow-soft transition-all duration-300 hover:-translate-y-1 hover:border-primary/50 hover:shadow-soft-hover motion-reduce:hover:translate-y-0"
                 >
-                  <div className="w-full overflow-hidden">
-                    <AssetSlot
-                      src={item.src}
-                      alt={item.alt}
-                      label={item.title}
-                      aspectClassName="aspect-[5/4]"
-                      fit="contain"
-                    />
+                  <div className="w-full overflow-hidden bg-tint">
+                    <div className="transition-transform duration-300 group-hover:scale-[1.04] motion-reduce:group-hover:scale-100">
+                      <AssetSlot
+                        src={item.src}
+                        alt={item.alt}
+                        label={item.title}
+                        aspectClassName="aspect-[5/4]"
+                        fit="contain"
+                      />
+                    </div>
                   </div>
                   <div className="p-4">
-                    <p className="text-sm font-medium text-ink-muted">{item.category}</p>
-                    <p className="mt-1 text-base font-bold text-ink">{item.title}</p>
+                    <p className="text-sm font-bold text-accent-text">{item.category}</p>
+                    <p className="mt-1 text-base font-bold text-primary">{item.title}</p>
                   </div>
                 </button>
               ))}
@@ -716,20 +1158,24 @@ export function HomePage({ onNavigate, onEnrol }: HomePageProps) {
         </div>
       </section>
 
-      {/* 8b. LATEST VIDEOS — Tap-to-play YouTube videos from Firestore */}
+      <WaveDivider topColor="#F3F8FF" bottomColor="#FFFFFF" />
+
+      {/* 10. LATEST VIDEOS (WHITE) — Tap-to-play YouTube videos from Firestore */}
       <LatestVideosSection videos={videos} loading={loading} error={error} />
 
-      {/* 9. FAQ */}
-      <section id="faq" className="py-16 lg:py-24 bg-tint border-y border-rule scroll-mt-20">
+      <WaveDivider topColor="#FFFFFF" bottomColor="#F3F8FF" flip />
+
+      {/* 11. FAQ (SOFT BLUE TINT) */}
+      <section id="faq" className="py-16 lg:py-24 bg-tint text-ink scroll-mt-20">
         <div className="max-w-[960px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className="mb-12">
-            <p className="text-base font-semibold text-highlight-text">FAQ</p>
-            <h2 className="mt-2 text-3xl sm:text-4xl font-bold text-ink leading-tight">
+            <p className="text-sm font-bold text-accent-text uppercase tracking-wide">FAQ</p>
+            <h2 className="mt-2 text-3xl sm:text-4xl font-bold text-primary leading-tight">
               Frequently asked questions
             </h2>
           </div>
 
-          <div className="bg-surface rounded-2xl border border-rule divide-y divide-rule shadow-soft">
+          <div className="bg-surface text-ink rounded-2xl border border-rule divide-y divide-rule shadow-soft">
             {HOME_FAQS.map((faq, idx) => {
               const isOpen = openFaqIndex === idx;
               return (
@@ -738,14 +1184,14 @@ export function HomePage({ onNavigate, onEnrol }: HomePageProps) {
                     type="button"
                     aria-expanded={isOpen}
                     onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
-                    className="w-full min-h-[60px] px-6 py-4 flex items-center justify-between gap-4 text-left hover:bg-background transition-colors"
+                    className="w-full min-h-[60px] px-6 py-4 flex items-center justify-between gap-4 text-left hover:bg-background/60 transition-colors"
                   >
                     <span className="font-[var(--font-heading)] text-lg font-bold text-ink leading-snug">
                       {faq.question}
                     </span>
                     <ChevronDown
                       className={`h-5 w-5 text-ink-muted shrink-0 transition-transform duration-150 ${
-                        isOpen ? 'rotate-180 text-ink' : ''
+                        isOpen ? 'rotate-180 text-primary' : ''
                       }`}
                       aria-hidden="true"
                     />
@@ -762,40 +1208,57 @@ export function HomePage({ onNavigate, onEnrol }: HomePageProps) {
         </div>
       </section>
 
-      {/* 10. FINAL ENQUIRY FORM */}
-      <section id="enquire" className="py-16 lg:py-24 bg-background border-t border-rule scroll-mt-20">
+      <WaveDivider topColor="#F3F8FF" bottomColor="#FFFFFF" />
+
+      {/* 12. FINAL ENQUIRY FORM (WHITE) */}
+      <section id="enquire" className="py-16 lg:py-24 bg-background scroll-mt-20">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
             <div className="lg:col-span-5">
-              <p className="text-base font-semibold text-success-dark">Get started</p>
-              <h2 className="mt-2 text-3xl sm:text-4xl font-bold text-ink leading-tight">
+              <p className="text-sm font-bold text-accent-text uppercase tracking-wide">
+                Get started
+              </p>
+              <h2 className="mt-2 text-3xl sm:text-4xl font-bold text-primary leading-tight">
                 Book a quick parent enquiry call
               </h2>
-              <p className="mt-4 text-base text-ink-muted leading-relaxed">
-                Leave your details and our team will share suitable batch timings, kit details, and fee options for your child’s class.
+              <p className="mt-3 text-base text-ink-muted leading-relaxed">
+                Pick a preferred time for a quick call or a free live trial class.
               </p>
 
-              <div className="mt-8 space-y-4 border-t border-rule pt-6">
-                <a
-                  href={SITE_INFO.phoneHref}
-                  className="flex items-center gap-4 text-ink hover:text-ink-soft min-h-[48px]"
+              <div className="mt-6 flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFinalFormType('Free trial');
+                    const wrap = document.getElementById('enquire-form-wrap');
+                    wrap?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                  }}
+                  className="btn-primary min-h-[48px]"
                 >
-                  <span className="inline-flex h-12 w-12 items-center justify-center rounded-lg bg-surface border border-rule text-ink shrink-0">
-                    <Phone className="h-5 w-5" aria-hidden="true" />
-                  </span>
-                  <div>
-                    <p className="text-sm text-ink-muted">Call admissions</p>
-                    <p className="text-base font-bold tabular-nums">{SITE_INFO.phoneDisplay}</p>
-                  </div>
-                </a>
+                  <CalendarCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Book a free trial</span>
+                </button>
+                {finalFormType === 'Free trial' && (
+                  <button
+                    type="button"
+                    onClick={() => setFinalFormType('General')}
+                    className="min-h-[44px] px-2 text-sm font-semibold text-ink-muted hover:text-ink underline underline-offset-4 cursor-pointer"
+                  >
+                    Switch to general enquiry
+                  </button>
+                )}
+              </div>
+
+              <div className="mt-8 space-y-4 border-t border-rule pt-6">
+                <PhoneContact variant="card-row" label="Call admissions" />
 
                 <a
                   href={buildWhatsAppUrl()}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center gap-4 text-ink hover:text-success-dark min-h-[48px]"
+                  className="flex items-center gap-4 text-ink hover:text-success-dark min-h-[48px] transition-colors"
                 >
-                  <span className="inline-flex h-12 w-12 items-center justify-center rounded-lg bg-success-tint text-success-dark shrink-0">
+                  <span className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-success-tint border border-success/40 text-success-dark shrink-0">
                     <MessageCircle className="h-5 w-5" aria-hidden="true" />
                   </span>
                   <div>
@@ -806,18 +1269,29 @@ export function HomePage({ onNavigate, onEnrol }: HomePageProps) {
               </div>
             </div>
 
-            <div className="lg:col-span-7">
-              <EnquiryForm />
+            <div id="enquire-form-wrap" className="lg:col-span-7">
+              <EnquiryForm
+                enquiryType={finalFormType}
+                heading={finalFormType === 'Free trial' ? 'Book a free trial class' : 'Send a quick enquiry'}
+                subtext={
+                  finalFormType === 'Free trial'
+                    ? 'Two quick steps to request a free live trial slot.'
+                    : 'Two quick steps to get matching batch timings.'
+                }
+                submitLabel={finalFormType === 'Free trial' ? 'Book a free trial' : 'Submit enquiry'}
+              />
             </div>
           </div>
         </div>
       </section>
 
       <LightboxModal
-        items={gallery}
-        activeIndex={lightboxIndex}
-        onClose={() => setLightboxIndex(null)}
-        onChangeIndex={(next) => setLightboxIndex(next)}
+        items={lightboxState?.items || []}
+        activeIndex={lightboxState ? lightboxState.index : null}
+        onClose={() => setLightboxState(null)}
+        onChangeIndex={(next) =>
+          setLightboxState((prev) => (prev ? { ...prev, index: next } : null))
+        }
       />
     </>
   );

@@ -164,7 +164,7 @@ export function AdminVideos({ videos, onChanged }: AdminVideosProps) {
                 <img
                   src={parsedPreview.thumbnailUrl}
                   alt="YouTube thumbnail preview"
-                  className="w-28 aspect-video rounded-lg object-cover shrink-0 bg-ink"
+                  className="w-28 aspect-video rounded-lg object-cover shrink-0 bg-tint"
                 />
                 <div className="min-w-0 text-sm">
                   <p className="font-bold text-success-dark">
@@ -216,14 +216,14 @@ export function AdminVideos({ videos, onChanged }: AdminVideosProps) {
               key={video.id}
               className="rounded-2xl bg-surface border border-rule overflow-hidden shadow-soft flex flex-col"
             >
-              <div className="relative aspect-video bg-ink overflow-hidden">
+              <div className="relative aspect-video bg-tint overflow-hidden">
                 <img
                   src={`https://i.ytimg.com/vi/${video.youtubeId}/hqdefault.jpg`}
                   alt={video.title}
                   className="w-full h-full object-cover"
                 />
                 {video.isShort && (
-                  <span className="absolute top-2 left-2 px-2 py-0.5 rounded-lg bg-nav/90 text-white text-xs font-bold">
+                  <span className="absolute top-2 left-2 px-2 py-0.5 rounded-lg bg-highlight text-ink text-xs font-bold shadow-soft">
                     Shorts
                   </span>
                 )}
@@ -274,7 +274,7 @@ export function AdminVideos({ videos, onChanged }: AdminVideosProps) {
                         type="button"
                         disabled={busyId === video.id}
                         onClick={() => handleDelete(video.id)}
-                        className="min-h-[40px] px-3 rounded-lg bg-error text-white text-sm font-semibold"
+                        className="min-h-[40px] px-3 rounded-lg bg-error text-white text-sm font-bold"
                       >
                         Delete
                       </button>

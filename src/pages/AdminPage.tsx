@@ -3,6 +3,9 @@ import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
   AlertCircle,
   BookOpen,
+  Box,
+  Building2,
+  Clapperboard,
   ClipboardCheck,
   ExternalLink,
   Images,
@@ -27,7 +30,10 @@ import {
 import {
   fetchAllCoursesAdmin,
   fetchAllEnquiriesAdmin,
+  fetchAllKitsAdmin,
   fetchAllRegistrationsAdmin,
+  fetchAllReviewVideosAdmin,
+  fetchAllSchoolRegistrationsAdmin,
   fetchAllTestimonialsAdmin,
   fetchPublicGallery,
   fetchPublicVideos,
@@ -36,37 +42,50 @@ import { usePublicData } from '../contexts/PublicDataContext';
 import { AdminOverview } from './admin/AdminOverview';
 import { AdminEnquiries } from './admin/AdminEnquiries';
 import { AdminRegistrations } from './admin/AdminRegistrations';
+import { AdminSchoolRegistrations } from './admin/AdminSchoolRegistrations';
 import { AdminCourses } from './admin/AdminCourses';
+import { AdminKits } from './admin/AdminKits';
 import { AdminGallery } from './admin/AdminGallery';
 import { AdminVideos } from './admin/AdminVideos';
 import { AdminTestimonials } from './admin/AdminTestimonials';
+import { AdminReviewVideos } from './admin/AdminReviewVideos';
+import { BrandLogo } from '../components/BrandLogo';
 import { usePageSeo } from '../utils/seo';
 import type {
   EnquiryRecord,
   ManagedCourse,
   ManagedGalleryItem,
+  ManagedKitItem,
+  ManagedReviewVideo,
   ManagedTestimonial,
   ManagedVideo,
   RegistrationRecord,
+  SchoolRegistrationRecord,
 } from '../types';
 
 type AdminTab =
   | 'overview'
   | 'enquiries'
   | 'registrations'
+  | 'schoolRegistrations'
   | 'courses'
+  | 'kits'
   | 'gallery'
   | 'videos'
-  | 'testimonials';
+  | 'testimonials'
+  | 'reviewVideos';
 
 const TABS: { id: AdminTab; label: string; icon: typeof LayoutDashboard }[] = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
   { id: 'enquiries', label: 'Enquiries', icon: Inbox },
   { id: 'registrations', label: 'Registrations', icon: ClipboardCheck },
+  { id: 'schoolRegistrations', label: 'School Registrations', icon: Building2 },
   { id: 'courses', label: 'Courses', icon: BookOpen },
+  { id: 'kits', label: 'Kits', icon: Box },
   { id: 'gallery', label: 'Gallery', icon: Images },
   { id: 'videos', label: 'Videos', icon: Video },
   { id: 'testimonials', label: 'Testimonials', icon: MessageSquareQuote },
+  { id: 'reviewVideos', label: 'Review Videos', icon: Clapperboard },
 ];
 
 interface AdminPageProps {
@@ -91,14 +110,20 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
 
   const [enquiries, setEnquiries] = useState<EnquiryRecord[]>([]);
   const [registrations, setRegistrations] = useState<RegistrationRecord[]>([]);
+  const [schoolRegistrations, setSchoolRegistrations] = useState<SchoolRegistrationRecord[]>([]);
   const [courses, setCourses] = useState<ManagedCourse[]>([]);
+  const [kits, setKits] = useState<ManagedKitItem[]>([]);
   const [gallery, setGallery] = useState<ManagedGalleryItem[]>([]);
   const [videos, setVideos] = useState<ManagedVideo[]>([]);
   const [testimonials, setTestimonials] = useState<ManagedTestimonial[]>([]);
+  const [reviewVideos, setReviewVideos] = useState<ManagedReviewVideo[]>([]);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
       setUser(nextUser);
+      if (nextUser) {
+        setAuthError(null);
+      }
       setAuthReady(true);
     });
     return unsubscribe;
@@ -111,20 +136,26 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
     setLoadingData(true);
     setDataError(null);
     try {
-      const [enq, reg, crs, gal, vid, tst] = await Promise.all([
+      const [enq, reg, schReg, crs, kts, gal, vid, tst, revVid] = await Promise.all([
         fetchAllEnquiriesAdmin(),
         fetchAllRegistrationsAdmin(),
+        fetchAllSchoolRegistrationsAdmin(),
         fetchAllCoursesAdmin(),
+        fetchAllKitsAdmin(),
         fetchPublicGallery(),
         fetchPublicVideos(),
         fetchAllTestimonialsAdmin(),
+        fetchAllReviewVideosAdmin().catch(() => [] as ManagedReviewVideo[]),
       ]);
       setEnquiries(enq);
       setRegistrations(reg);
+      setSchoolRegistrations(schReg);
       setCourses(crs);
+      setKits(kts);
       setGallery(gal);
       setVideos(vid);
       setTestimonials(tst);
+      setReviewVideos(revVid);
       await refreshPublicData();
     } catch (err) {
       setDataError(
@@ -156,13 +187,25 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
   };
 
   const handleSignOut = async () => {
-    await signOutUser();
-    setEnquiries([]);
-    setRegistrations([]);
-    setCourses([]);
-    setGallery([]);
-    setVideos([]);
-    setTestimonials([]);
+    setAuthError(null);
+    try {
+      await signOutUser();
+      setEnquiries([]);
+      setRegistrations([]);
+      setSchoolRegistrations([]);
+      setCourses([]);
+      setKits([]);
+      setGallery([]);
+      setVideos([]);
+      setTestimonials([]);
+      setReviewVideos([]);
+      setDataError(null);
+      setTab('overview');
+    } catch (err) {
+      const msg = formatAuthError(err);
+      setAuthError(msg);
+      setDataError(`Could not sign out: ${msg}`);
+    }
   };
 
   if (!authReady) {
@@ -177,10 +220,13 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
     return (
       <div className="min-h-screen bg-tint flex items-center justify-center p-4 sm:p-6">
         <div className="max-w-md w-full rounded-2xl bg-surface border border-rule p-8 shadow-soft text-center">
-          <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-primary text-highlight mb-5">
-            <Lock className="h-7 w-7" aria-hidden="true" />
+          <div className="flex justify-center mb-5">
+            <BrandLogo variant="light" />
           </div>
-          <h1 className="text-3xl font-bold text-ink">Admin Sign In</h1>
+          <div className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-accent-tint border border-accent-border text-accent-text mb-4">
+            <Lock className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <h1 className="text-3xl font-bold text-primary">Admin Sign In</h1>
           <p className="mt-3 text-base text-ink-muted leading-relaxed">
             Restricted strictly to <strong className="text-ink">{ADMIN_EMAIL}</strong>. Access is enforced by Firebase Security Rules.
           </p>
@@ -233,7 +279,7 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
       <div className="min-h-screen bg-tint flex items-center justify-center p-4 sm:p-6">
         <div className="max-w-md w-full rounded-2xl bg-surface border border-error/40 p-8 shadow-soft text-center">
           <AlertCircle className="h-12 w-12 text-error mx-auto mb-4" aria-hidden="true" />
-          <h1 className="text-2xl font-bold text-ink">Access denied</h1>
+          <h1 className="text-2xl font-bold text-primary">Access denied</h1>
           <p className="mt-3 text-base text-ink-muted leading-relaxed">
             Signed in as <strong className="text-ink break-all">{user.email || 'unknown'}</strong>. Only the verified{' '}
             <strong className="text-ink">{ADMIN_EMAIL}</strong> account is authorised to access this dashboard.
@@ -252,17 +298,19 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
   }
 
   const newEnqCount = enquiries.filter((e) => e.status === 'New').length;
+  const newSchoolCount = schoolRegistrations.filter((s) => s.status === 'New').length;
 
   return (
     <div className="min-h-screen bg-background">
       {/* Admin top bar */}
-      <header className="sticky top-0 z-30 bg-primary text-white border-b border-white/15">
+      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md text-ink border-b border-rule shadow-[0_2px_12px_rgba(29,95,209,0.06)]">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
-            <span className="font-[var(--font-heading)] text-xl font-bold text-white">
-              Topper Shiksha Admin
+            <BrandLogo variant="light" />
+            <span className="font-[var(--font-heading)] text-lg font-bold text-ink-muted">
+              Admin
             </span>
-            <span className="hidden sm:inline-block text-xs font-semibold px-2.5 py-1 rounded-lg bg-white/15 text-white truncate max-w-[220px]">
+            <span className="hidden sm:inline-block text-xs font-semibold px-2.5 py-1 rounded-lg bg-tint border border-rule text-ink-muted truncate max-w-[220px]">
               {user.email}
             </span>
           </div>
@@ -272,7 +320,7 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
               type="button"
               disabled={loadingData}
               onClick={loadAll}
-              className="inline-flex items-center gap-2 min-h-[40px] px-3 rounded-lg bg-white/10 text-white text-sm font-semibold hover:bg-white/20"
+              className="btn-secondary min-h-[40px] px-4 text-xs"
             >
               <RefreshCw
                 className={`h-4 w-4 ${loadingData ? 'animate-spin' : ''}`}
@@ -287,7 +335,7 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                 e.preventDefault();
                 onNavigate('/');
               }}
-              className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-lg bg-white/10 text-white text-sm font-semibold hover:bg-white/20"
+              className="btn-secondary min-h-[40px] px-4 text-xs"
             >
               <ExternalLink className="h-4 w-4" aria-hidden="true" />
               <span className="hidden sm:inline">Site</span>
@@ -296,7 +344,7 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
             <button
               type="button"
               onClick={handleSignOut}
-              className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-lg bg-button text-ink text-sm font-bold hover:bg-button-hover"
+              className="btn-primary min-h-[40px] px-4 text-xs"
             >
               <LogOut className="h-4 w-4" aria-hidden="true" />
               <span>Sign out</span>
@@ -318,10 +366,10 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                 key={id}
                 type="button"
                 onClick={() => setTab(id)}
-                className={`inline-flex items-center gap-2 min-h-[44px] px-4 rounded-lg text-sm font-bold whitespace-nowrap shrink-0 transition-colors ${
+                className={`inline-flex items-center gap-2 min-h-[44px] px-4 rounded-xl text-sm font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   active
-                    ? 'bg-primary text-white'
-                    : 'bg-surface border border-rule text-ink hover:bg-tint'
+                    ? 'bg-primary text-white shadow-soft'
+                    : 'bg-surface border border-rule text-ink hover:border-primary hover:text-primary'
                 }`}
               >
                 <Icon className="h-4 w-4" aria-hidden="true" />
@@ -329,10 +377,23 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                 {id === 'enquiries' && newEnqCount > 0 && (
                   <span
                     className={`ml-1 px-2 py-0.5 rounded-lg text-xs font-bold tabular-nums ${
-                      active ? 'bg-highlight text-ink' : 'bg-highlight/40 text-ink'
+                      active
+                        ? 'bg-white/20 text-white'
+                        : 'bg-accent-tint border border-accent-border text-accent-text'
                     }`}
                   >
                     {newEnqCount}
+                  </span>
+                )}
+                {id === 'schoolRegistrations' && newSchoolCount > 0 && (
+                  <span
+                    className={`ml-1 px-2 py-0.5 rounded-lg text-xs font-bold tabular-nums ${
+                      active
+                        ? 'bg-white/20 text-white'
+                        : 'bg-accent-tint border border-accent-border text-accent-text'
+                    }`}
+                  >
+                    {newSchoolCount}
                   </span>
                 )}
               </button>
@@ -369,14 +430,23 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
             courses={courses}
             onChanged={loadAll}
           />
+        ) : tab === 'schoolRegistrations' ? (
+          <AdminSchoolRegistrations
+            records={schoolRegistrations}
+            onChanged={loadAll}
+          />
         ) : tab === 'courses' ? (
           <AdminCourses courses={courses} onChanged={loadAll} />
+        ) : tab === 'kits' ? (
+          <AdminKits kits={kits} onChanged={loadAll} />
         ) : tab === 'gallery' ? (
           <AdminGallery items={gallery} onChanged={loadAll} />
         ) : tab === 'videos' ? (
           <AdminVideos videos={videos} onChanged={loadAll} />
-        ) : (
+        ) : tab === 'testimonials' ? (
           <AdminTestimonials testimonials={testimonials} onChanged={loadAll} />
+        ) : (
+          <AdminReviewVideos items={reviewVideos} onChanged={loadAll} />
         )}
       </div>
     </div>
