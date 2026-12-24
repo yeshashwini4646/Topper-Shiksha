@@ -12,7 +12,11 @@ import {
 import { buildWhatsAppUrl, COURSES as FALLBACK_COURSES } from '../data/siteData';
 import { usePublicData } from '../contexts/PublicDataContext';
 import { submitSchoolRegistration } from '../lib/db';
-import { formatReadableError, isQuotaExceededError } from '../lib/firebase';
+import {
+  formatReadableError,
+  isQuotaExceededError,
+  normalizeIndianPhone,
+} from '../lib/firebase';
 import { isSchoolPartnershipCourse } from '../utils/courseMeta';
 import { usePageSeo } from '../utils/seo';
 import type { SchoolBoard } from '../types';
@@ -57,17 +61,6 @@ const INITIAL_FORM: FormState = {
   programs: [],
   message: '',
 };
-
-function normalizeIndianPhone(raw: string): string {
-  const digits = raw.replace(/\D/g, '');
-  if (digits.length === 12 && digits.startsWith('91')) {
-    return digits.slice(2);
-  }
-  if (digits.length === 11 && digits.startsWith('0')) {
-    return digits.slice(1);
-  }
-  return digits;
-}
 
 function formatClassesSummary(classes: number[]): string {
   if (classes.length === 0) return '';
@@ -187,8 +180,8 @@ export function SchoolRegistrationPage({ onNavigate }: SchoolRegistrationPagePro
     if (form.designation.trim().length < 2) {
       next.designation = 'Please enter the designation (e.g., Principal, Coordinator).';
     }
-    const cleanPhone = normalizeIndianPhone(form.phone);
-    if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
+    const cleanPhoneVal = normalizeIndianPhone(form.phone);
+    if (!/^[6-9]\d{9}$/.test(cleanPhoneVal)) {
       next.phone = 'Enter a valid 10-digit Indian mobile number (starts with 6–9).';
     }
     const trimmedEmail = form.email.trim();
@@ -767,7 +760,7 @@ export function SchoolRegistrationPage({ onNavigate }: SchoolRegistrationPagePro
                       Mobile number <span className="text-error">*</span>
                     </label>
                     <div className="flex">
-                      <span className="inline-flex items-center px-3.5 rounded-l-lg border border-r-0 border-rule bg-tint text-ink font-semibold text-base tabular-nums">
+                      <span className="inline-flex items-center px-3 rounded-l-lg border border-r-0 border-rule bg-tint text-ink font-semibold text-base tabular-nums">
                         +91
                       </span>
                       <input
@@ -775,10 +768,12 @@ export function SchoolRegistrationPage({ onNavigate }: SchoolRegistrationPagePro
                         type="tel"
                         inputMode="numeric"
                         autoComplete="tel-national"
-                        placeholder="98765 43210"
+                        maxLength={10}
+                        placeholder="9876543210"
                         value={form.phone}
                         onChange={(e) => {
-                          setForm((prev) => ({ ...prev, phone: e.target.value }));
+                          const digits = e.target.value.replace(/\D/g, '').slice(0, 10);
+                          setForm((prev) => ({ ...prev, phone: digits }));
                           if (errors.phone) setErrors((prev) => ({ ...prev, phone: undefined }));
                         }}
                         aria-invalid={Boolean(errors.phone)}

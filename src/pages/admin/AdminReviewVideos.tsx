@@ -15,11 +15,10 @@ import {
 } from 'lucide-react';
 import {
   deleteReviewVideoAdmin,
-  deleteReviewVideoStorageFileSafe,
   reorderReviewVideosAdmin,
   saveReviewVideoAdmin,
   toggleReviewVideoHiddenAdmin,
-  uploadReviewVideoAssetAdmin,
+  uploadReviewVideoThumbnailAdmin,
 } from '../../lib/db';
 import { formatReadableError } from '../../lib/firebase';
 import { parseYouTubeUrl } from '../../utils/youtube';
@@ -59,7 +58,6 @@ export function AdminReviewVideos({ items, onChanged }: AdminReviewVideosProps) 
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
 
-  const [uploadingVideo, setUploadingVideo] = useState(false);
   const [uploadingThumb, setUploadingThumb] = useState(false);
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -99,33 +97,6 @@ export function AdminReviewVideos({ items, onChanged }: AdminReviewVideosProps) 
     setForm(EMPTY_FORM);
   };
 
-  const handleUploadVideo = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-
-    setUploadingVideo(true);
-    setErrorMessage(null);
-    setStatusMessage(null);
-    try {
-      const oldPath = form.videoStoragePath;
-      const uploaded = await uploadReviewVideoAssetAdmin(file, 'video');
-      setForm((prev) => ({
-        ...prev,
-        videoUrl: uploaded.url,
-        videoStoragePath: uploaded.storagePath,
-      }));
-      if (oldPath && oldPath !== uploaded.storagePath && !editingId) {
-        await deleteReviewVideoStorageFileSafe(oldPath);
-      }
-      setStatusMessage('Video uploaded. Remember to click Save.');
-    } catch (err) {
-      setErrorMessage(formatReadableError(err));
-    } finally {
-      setUploadingVideo(false);
-    }
-  };
-
   const handleUploadThumbnail = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -135,16 +106,14 @@ export function AdminReviewVideos({ items, onChanged }: AdminReviewVideosProps) 
     setErrorMessage(null);
     setStatusMessage(null);
     try {
-      const oldPath = form.thumbnailStoragePath;
-      const uploaded = await uploadReviewVideoAssetAdmin(file, 'thumbnail');
+      const uploaded = await uploadReviewVideoThumbnailAdmin(file, (msg) =>
+        setStatusMessage(msg)
+      );
       setForm((prev) => ({
         ...prev,
         thumbnailUrl: uploaded.url,
         thumbnailStoragePath: uploaded.storagePath,
       }));
-      if (oldPath && oldPath !== uploaded.storagePath && !editingId) {
-        await deleteReviewVideoStorageFileSafe(oldPath);
-      }
       setStatusMessage('Thumbnail uploaded. Remember to click Save.');
     } catch (err) {
       setErrorMessage(formatReadableError(err));
@@ -162,8 +131,9 @@ export function AdminReviewVideos({ items, onChanged }: AdminReviewVideosProps) 
       setErrorMessage('Please enter a name (at least 2 characters).');
       return;
     }
-    if (!form.videoUrl.trim().startsWith('https://')) {
-      setErrorMessage('Please upload a video or paste a valid https:// video link (e.g. YouTube).');
+    const parsedYouTube = parseYouTubeUrl(form.videoUrl);
+    if (!parsedYouTube) {
+      setErrorMessage('Please enter a valid YouTube link (e.g., https://www.youtube.com/watch?v=... or https://youtube.com/shorts/...).');
       return;
     }
 
@@ -180,7 +150,7 @@ export function AdminReviewVideos({ items, onChanged }: AdminReviewVideosProps) 
           name: form.name.trim(),
           classLabel: form.classLabel.trim(),
           quote: form.quote.trim(),
-          videoUrl: form.videoUrl.trim(),
+          videoUrl: parsedYouTube.canonicalUrl,
           videoStoragePath: form.videoStoragePath.trim(),
           thumbnailUrl: form.thumbnailUrl.trim(),
           thumbnailStoragePath: form.thumbnailStoragePath.trim(),
@@ -189,22 +159,6 @@ export function AdminReviewVideos({ items, onChanged }: AdminReviewVideosProps) 
         },
         editingId || undefined
       );
-
-      // Clean up replaced Storage files when editing an existing item
-      if (existing) {
-        if (
-          existing.videoStoragePath &&
-          existing.videoStoragePath !== form.videoStoragePath.trim()
-        ) {
-          await deleteReviewVideoStorageFileSafe(existing.videoStoragePath);
-        }
-        if (
-          existing.thumbnailStoragePath &&
-          existing.thumbnailStoragePath !== form.thumbnailStoragePath.trim()
-        ) {
-          await deleteReviewVideoStorageFileSafe(existing.thumbnailStoragePath);
-        }
-      }
 
       setStatusMessage(editingId ? 'Video review updated.' : 'Video review added.');
       closeForm();
@@ -264,7 +218,10 @@ export function AdminReviewVideos({ items, onChanged }: AdminReviewVideosProps) 
     try {
       await deleteReviewVideoAdmin(item);
       setConfirmDeleteId(null);
-      setStatusMessage(`Deleted video review from "${item.name}".`);
+      const note = item.thumbnailStoragePath?.startsWith('cloudinary:')
+        ? ' To free storage space, you can also delete the thumbnail from your Cloudinary Media Library.'
+        : '';
+      setStatusMessage(`Removed video review from "${item.name}" from the website.${note}`);
       await onChanged();
     } catch (err) {
       setErrorMessage(formatReadableError(err));
@@ -401,24 +358,11 @@ export function AdminReviewVideos({ items, onChanged }: AdminReviewVideosProps) 
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            {/* Video input: upload or link */}
+            {/* YouTube link input */}
             <div className="rounded-xl bg-tint border border-rule p-4 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <label htmlFor="rv-video-url" className="text-sm font-bold text-ink">
-                  Video (upload or link) *
-                </label>
-                <label className="inline-flex items-center gap-1.5 px-3 min-h-[34px] rounded-full border border-primary bg-surface text-xs font-bold text-primary hover:bg-primary-tint cursor-pointer">
-                  <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{uploadingVideo ? 'Uploading...' : 'Upload video'}</span>
-                  <input
-                    type="file"
-                    accept="video/mp4,video/webm,video/quicktime"
-                    className="sr-only"
-                    disabled={uploadingVideo}
-                    onChange={handleUploadVideo}
-                  />
-                </label>
-              </div>
+              <label htmlFor="rv-video-url" className="block text-sm font-bold text-ink">
+                YouTube video link *
+              </label>
               <input
                 id="rv-video-url"
                 type="url"
@@ -431,11 +375,11 @@ export function AdminReviewVideos({ items, onChanged }: AdminReviewVideosProps) 
                     videoStoragePath: '',
                   }))
                 }
-                placeholder="https://youtube.com/shorts/... or direct MP4 URL"
+                placeholder="https://www.youtube.com/watch?v=... or https://youtube.com/shorts/..."
                 className="w-full min-h-[42px] px-3 rounded-lg border border-rule bg-surface text-ink text-sm"
               />
               <p className="text-xs text-ink-muted">
-                Upload MP4/WebM/MOV under 25 MB, or paste a YouTube / Shorts / HTTPS video link.
+                Paste a YouTube, youtu.be, or YouTube Shorts link. Uploading videos directly is disabled to avoid storage billing.
               </p>
             </div>
 
@@ -450,7 +394,7 @@ export function AdminReviewVideos({ items, onChanged }: AdminReviewVideosProps) 
                   <span>{uploadingThumb ? 'Uploading...' : 'Upload photo'}</span>
                   <input
                     type="file"
-                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    accept="image/jpeg,image/png,image/webp"
                     className="sr-only"
                     disabled={uploadingThumb}
                     onChange={handleUploadThumbnail}
@@ -468,11 +412,11 @@ export function AdminReviewVideos({ items, onChanged }: AdminReviewVideosProps) 
                     thumbnailStoragePath: '',
                   }))
                 }
-                placeholder="https://... (auto-filled for YouTube links if left blank)"
+                placeholder="https://... (auto-filled from YouTube if left blank)"
                 className="w-full min-h-[42px] px-3 rounded-lg border border-rule bg-surface text-ink text-sm"
               />
               <p className="text-xs text-ink-muted">
-                Upload JPEG/PNG/WebP/GIF under 5 MB. Vertical (4:5) thumbnails look best.
+                Upload JPEG, PNG, or WebP under 5 MB (large images are compressed automatically). Vertical (4:5) thumbnails look best.
               </p>
             </div>
           </div>
@@ -490,7 +434,7 @@ export function AdminReviewVideos({ items, onChanged }: AdminReviewVideosProps) 
           <div className="flex flex-wrap items-center gap-3 pt-2">
             <button
               type="submit"
-              disabled={saving || uploadingVideo || uploadingThumb}
+              disabled={saving || uploadingThumb}
               className="btn-primary min-h-[46px] px-6 text-xs"
             >
               {saving ? 'Saving...' : editingId ? 'Save changes' : 'Add video review'}

@@ -1,4 +1,4 @@
-import { ArrowRight, Blocks, Box, Cpu, ImagePlus, Layers, Package } from 'lucide-react';
+import { ArrowRight, Blocks, Box, Cpu, ImagePlus, Layers } from 'lucide-react';
 import type { ManagedKitItem } from '../types';
 
 interface RoboticsKitsSectionProps {
@@ -14,8 +14,6 @@ const DEFAULT_CATEGORY_TILES = [
   { key: 'default-kits', title: 'Kits', icon: Box },
   { key: 'default-building-blocks', title: 'Building Blocks', icon: Blocks },
 ] as const;
-
-const PLACEHOLDER_KIT_SLOTS = [1, 2, 3] as const;
 
 function KitPhotoPlaceholder({ label, compact = false }: { label: string; compact?: boolean }) {
   return (
@@ -39,9 +37,17 @@ export function RoboticsKitsSection({ kits, loading, error, onEnquireKit }: Robo
   const kitCards = kits.filter((item) => item.kind === 'kit');
   const categoryTiles = kits.filter((item) => item.kind === 'category');
 
-  const showKitPlaceholders = kitCards.length === 0;
-  const trailingPlaceholderCount =
-    kitCards.length > 0 && kitCards.length < 3 ? 3 - kitCards.length : 0;
+  const featuredKit =
+    kitCards.find((item) => item.featured === true) ||
+    kitCards.find((item) => /witblox/i.test(item.title)) ||
+    kitCards.find((item) => /101/i.test(item.badge)) ||
+    kitCards.find((item) => /witblox/i.test(item.description)) ||
+    kitCards.find((item) => Boolean(item.image)) ||
+    kitCards[0] ||
+    null;
+  const otherKitCards = featuredKit
+    ? kitCards.filter((item) => item.id !== featuredKit.id)
+    : kitCards;
 
   return (
     <section id="kits" className="py-16 lg:py-24 bg-tint text-ink scroll-mt-20">
@@ -58,21 +64,15 @@ export function RoboticsKitsSection({ kits, loading, error, onEnquireKit }: Robo
           </p>
         </div>
 
-        {/* Row 1: 3 large kit cards on desktop, 1 per row on mobile */}
         {loading ? (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8">
-            {PLACEHOLDER_KIT_SLOTS.map((slot) => (
-              <div
-                key={`kit-loading-${slot}`}
-                className="rounded-2xl bg-surface border border-rule overflow-hidden animate-pulse"
-              >
-                <div className="aspect-[4/3] bg-tint" />
-                <div className="p-5 space-y-3">
-                  <div className="h-5 w-2/3 rounded bg-tint" />
-                  <div className="h-11 w-full rounded-lg bg-tint" />
-                </div>
-              </div>
-            ))}
+          <div className="rounded-2xl bg-surface border border-rule overflow-hidden animate-pulse grid grid-cols-1 lg:grid-cols-12">
+            <div className="lg:col-span-6 aspect-[4/3] bg-tint" />
+            <div className="lg:col-span-6 p-6 sm:p-8 lg:p-10 space-y-4">
+              <div className="h-6 w-36 rounded-lg bg-tint" />
+              <div className="h-8 w-3/4 rounded bg-tint" />
+              <div className="h-16 w-full rounded bg-tint" />
+              <div className="h-12 w-40 rounded-full bg-tint" />
+            </div>
           </div>
         ) : error ? (
           <div
@@ -82,125 +82,152 @@ export function RoboticsKitsSection({ kits, loading, error, onEnquireKit }: Robo
             {error}
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8 items-stretch">
-            {kitCards.map((kit) => (
-              <article
-                key={kit.id}
-                className="group h-full flex flex-col rounded-2xl bg-surface border border-rule overflow-hidden shadow-soft transition-all duration-300 hover:-translate-y-1 hover:border-primary/50 hover:shadow-soft-hover motion-reduce:hover:translate-y-0"
-              >
-                <div className="relative p-3 pb-0">
-                  {kit.badge && (
-                    <span className="absolute top-6 left-6 z-10 inline-flex items-center px-2.5 py-1 rounded-lg bg-highlight text-ink text-xs font-bold shadow-soft">
-                      {kit.badge}
-                    </span>
+          <div className="space-y-8">
+            {/* Featured WitBlox DIY Robotics Kit: image LEFT, intro RIGHT vertically centred (stacked on mobile) */}
+            <article className="group rounded-2xl bg-surface border border-rule overflow-hidden shadow-soft grid grid-cols-1 lg:grid-cols-12 items-center transition-all duration-300 hover:border-primary/50 hover:shadow-soft-hover">
+              <div className="lg:col-span-6 p-4 sm:p-5 lg:p-6">
+                <div
+                  className={`aspect-[4/3] rounded-xl overflow-hidden bg-tint border border-rule flex items-center justify-center ${
+                    featuredKit?.image ? 'p-2 sm:p-3' : ''
+                  }`}
+                >
+                  {featuredKit?.image ? (
+                    <img
+                      src={featuredKit.image}
+                      alt={featuredKit.imageAlt || featuredKit.title || 'WitBlox DIY Robotics Kit'}
+                      loading="lazy"
+                      className="max-w-full max-h-full w-auto h-auto object-contain"
+                    />
+                  ) : (
+                    <KitPhotoPlaceholder label="Upload WitBlox kit photo in Admin → Kits" />
                   )}
-
-                  {/* Main kit box photo */}
-                  <div className="aspect-[4/3] rounded-xl overflow-hidden bg-tint border border-rule">
-                    {kit.image ? (
-                      <img
-                        src={kit.image}
-                        alt={kit.imageAlt || kit.title}
-                        loading="lazy"
-                        className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:group-hover:scale-100"
-                      />
-                    ) : (
-                      <KitPhotoPlaceholder label="Kit box photo placeholder" />
-                    )}
-                  </div>
-
-                  {/* Sample project photo strip */}
-                  <div className="mt-2.5 grid grid-cols-3 gap-2">
-                    {[0, 1, 2].map((idx) => {
-                      const sampleUrl = kit.sampleImages[idx];
-                      return (
-                        <div
-                          key={`${kit.id}-sample-${idx}`}
-                          className="aspect-[4/3] rounded-lg overflow-hidden bg-tint border border-rule"
-                        >
-                          {sampleUrl ? (
-                            <img
-                              src={sampleUrl}
-                              alt={`${kit.title} sample project ${idx + 1}`}
-                              loading="lazy"
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center bg-tint border border-dashed border-rule text-ink-muted/70">
-                              <ImagePlus className="h-4 w-4" aria-hidden="true" />
-                              <span className="sr-only">Sample project photo placeholder</span>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
                 </div>
 
-                <div className="p-5 flex-1 flex flex-col">
-                  <h3 className="text-xl font-bold text-primary leading-snug">{kit.title}</h3>
-                  {kit.description && (
-                    <p className="mt-1.5 text-sm text-ink-muted leading-relaxed line-clamp-2">
-                      {kit.description}
-                    </p>
-                  )}
-
-                  <div className="mt-auto pt-5">
-                    <button
-                      type="button"
-                      onClick={() => onEnquireKit(kit.title)}
-                      className="w-full btn-primary min-h-[48px]"
-                    >
-                      <span>Enquire</span>
-                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  </div>
-                </div>
-              </article>
-            ))}
-
-            {(showKitPlaceholders
-              ? PLACEHOLDER_KIT_SLOTS
-              : Array.from({ length: trailingPlaceholderCount }, (_, i) => kitCards.length + i + 1)
-            ).map((slot) => (
-              <article
-                key={`kit-placeholder-${slot}`}
-                className="h-full flex flex-col rounded-2xl bg-surface border border-dashed border-rule overflow-hidden"
-              >
-                <div className="relative p-3 pb-0">
-                  <span className="absolute top-6 left-6 z-10 inline-flex items-center px-2.5 py-1 rounded-lg bg-accent-tint border border-accent-border text-accent-text text-xs font-bold">
-                    Badge e.g. 101+ Projects
-                  </span>
-                  <div className="aspect-[4/3] rounded-xl overflow-hidden">
-                    <KitPhotoPlaceholder label="Upload kit box photo in Admin → Kits" />
-                  </div>
-                  <div className="mt-2.5 grid grid-cols-3 gap-2">
-                    {[1, 2, 3].map((thumb) => (
+                {featuredKit && featuredKit.sampleImages.length > 0 && (
+                  <div className="mt-3 grid grid-cols-3 gap-2.5">
+                    {featuredKit.sampleImages.slice(0, 3).map((sampleUrl, idx) => (
                       <div
-                        key={`placeholder-${slot}-thumb-${thumb}`}
-                        className="aspect-[4/3] rounded-lg bg-tint border border-dashed border-rule flex items-center justify-center text-ink-muted/70"
+                        key={`${featuredKit.id}-sample-${idx}`}
+                        className="aspect-[4/3] rounded-lg overflow-hidden bg-tint border border-rule"
                       >
-                        <ImagePlus className="h-4 w-4" aria-hidden="true" />
+                        <img
+                          src={sampleUrl}
+                          alt={`${featuredKit.title || 'WitBlox DIY Robotics Kit'} sample project ${idx + 1}`}
+                          loading="lazy"
+                          className="w-full h-full object-cover"
+                        />
                       </div>
                     ))}
                   </div>
+                )}
+              </div>
+
+              <div className="lg:col-span-6 p-6 pt-2 sm:p-8 sm:pt-2 lg:p-10 lg:pl-4 flex flex-col justify-center items-start lg:self-center">
+                <span className="inline-flex items-center px-3 py-1 rounded-lg bg-highlight text-ink text-xs font-bold shadow-soft">
+                  For 101+ Projects
+                </span>
+
+                <h3 className="mt-4 text-2xl sm:text-3xl font-bold text-primary leading-tight">
+                  WitBlox DIY Robotics Kit
+                </h3>
+
+                <p className="mt-3 text-base text-ink-muted leading-relaxed max-w-[50ch]">
+                  WitBlox DIY Robotics Kit helps children build, play and learn with 101+ projects. Its modular plug-and-play circuits make it easy to plug, snap and build robots.
+                </p>
+
+                <div className="mt-6">
+                  <button
+                    type="button"
+                    onClick={() => onEnquireKit('WitBlox DIY Robotics Kit')}
+                    className="btn-primary min-h-[48px] px-7"
+                  >
+                    <span>Enquire Now</span>
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </button>
                 </div>
-                <div className="p-5 flex-1 flex flex-col">
-                  <div className="flex items-center gap-2 text-ink-muted">
-                    <Package className="h-4 w-4 text-accent-text shrink-0" aria-hidden="true" />
-                    <h3 className="text-lg font-bold text-primary">Kit photo slot {slot}</h3>
-                  </div>
-                  <p className="mt-1.5 text-sm text-ink-muted leading-relaxed">
-                    Add kit details, badge, and photos from the Admin Kits tab.
-                  </p>
-                  <div className="mt-auto pt-5">
-                    <span className="inline-flex w-full items-center justify-center min-h-[48px] px-4 rounded-lg border border-dashed border-rule bg-tint text-sm font-semibold text-ink-muted">
-                      Photo placeholder
-                    </span>
-                  </div>
-                </div>
-              </article>
-            ))}
+              </div>
+            </article>
+
+            {/* Keep any other kits added from the admin dashboard */}
+            {otherKitCards.length > 0 && (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8 items-stretch">
+                {otherKitCards.map((kit) => (
+                  <article
+                    key={kit.id}
+                    className="group h-full flex flex-col rounded-2xl bg-surface border border-rule overflow-hidden shadow-soft transition-all duration-300 hover:-translate-y-1 hover:border-primary/50 hover:shadow-soft-hover motion-reduce:hover:translate-y-0"
+                  >
+                    <div className="relative p-3 pb-0">
+                      {kit.badge && (
+                        <span className="absolute top-6 left-6 z-10 inline-flex items-center px-2.5 py-1 rounded-lg bg-highlight text-ink text-xs font-bold shadow-soft">
+                          {kit.badge}
+                        </span>
+                      )}
+
+                      {/* Main kit box photo */}
+                      <div className="aspect-[4/3] rounded-xl overflow-hidden bg-tint border border-rule">
+                        {kit.image ? (
+                          <img
+                            src={kit.image}
+                            alt={kit.imageAlt || kit.title}
+                            loading="lazy"
+                            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:group-hover:scale-100"
+                          />
+                        ) : (
+                          <KitPhotoPlaceholder label="Kit box photo placeholder" />
+                        )}
+                      </div>
+
+                      {/* Sample project photo strip */}
+                      <div className="mt-2.5 grid grid-cols-3 gap-2">
+                        {[0, 1, 2].map((idx) => {
+                          const sampleUrl = kit.sampleImages[idx];
+                          return (
+                            <div
+                              key={`${kit.id}-sample-${idx}`}
+                              className="aspect-[4/3] rounded-lg overflow-hidden bg-tint border border-rule"
+                            >
+                              {sampleUrl ? (
+                                <img
+                                  src={sampleUrl}
+                                  alt={`${kit.title} sample project ${idx + 1}`}
+                                  loading="lazy"
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <div className="w-full h-full flex items-center justify-center bg-tint border border-dashed border-rule text-ink-muted/70">
+                                  <ImagePlus className="h-4 w-4" aria-hidden="true" />
+                                  <span className="sr-only">Sample project photo placeholder</span>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="p-5 flex-1 flex flex-col">
+                      <h3 className="text-xl font-bold text-primary leading-snug">{kit.title}</h3>
+                      {kit.description && (
+                        <p className="mt-1.5 text-sm text-ink-muted leading-relaxed line-clamp-2">
+                          {kit.description}
+                        </p>
+                      )}
+
+                      <div className="mt-auto pt-5">
+                        <button
+                          type="button"
+                          onClick={() => onEnquireKit(kit.title)}
+                          className="w-full btn-primary min-h-[48px]"
+                        >
+                          <span>Enquire</span>
+                          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
           </div>
         )}
 

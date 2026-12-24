@@ -10,9 +10,9 @@ import {
   ChevronRight,
   Compass,
   MessageCircle,
-  Phone,
   PlayCircle,
   Quote,
+  School,
   Star,
   Sun,
   Users,
@@ -45,7 +45,11 @@ import { GoogleRatingSection } from '../components/GoogleRatingSection';
 import { HomePromoSection } from '../components/HomePromoSection';
 import { ReviewVideosRow } from '../components/ReviewVideosRow';
 import { getAgeGroupLabel } from '../utils/courseMeta';
-import { isCourseGalleryItem } from '../utils/galleryFilter';
+import {
+  isAwardGalleryItem,
+  isCourseGalleryItem,
+  isStudentCertificatePhoto,
+} from '../utils/galleryFilter';
 import { usePageSeo } from '../utils/seo';
 
 interface HomePageProps {
@@ -136,9 +140,48 @@ export function HomePage({ onNavigate, onEnrol, onBookTrial, onEnquireKit }: Hom
   }, [courses, activeTabObj]);
 
   const visibleGallery = useMemo(
-    () => gallery.filter((item) => !isCourseGalleryItem(item)),
+    () =>
+      gallery.filter(
+        (item) =>
+          !isCourseGalleryItem(item) &&
+          !isAwardGalleryItem(item) &&
+          !isStudentCertificatePhoto(item)
+      ),
     [gallery]
   );
+
+  // Certificates & Awards: 4 student certificate presentation photos + any gallery photo moved to "Awards" in Admin
+  const awardItems = useMemo<GalleryItem[]>(() => {
+    const defaultAwards: GalleryItem[] = [1, 2, 3, 4].map((num) => ({
+      id: `award-certificate-${num}`,
+      title: `Student Certificate Presentation ${num}`,
+      caption: 'Student receiving a Topper Shiksha course completion certificate.',
+      category: 'Awards',
+      type: 'photo',
+      src: `/images/student%20feedback%20${num}.png`,
+      alt: `Student receiving Topper Shiksha completion certificate ${num}`,
+    }));
+
+    const normalizeSrc = (src: string) => {
+      const lower = (src || '').trim().toLowerCase();
+      try {
+        return decodeURIComponent(lower);
+      } catch {
+        return lower;
+      }
+    };
+
+    const seen = new Set<string>(defaultAwards.map((item) => normalizeSrc(item.src)));
+    const adminAwards = gallery.filter((item) => {
+      if (!isAwardGalleryItem(item)) return false;
+      const key = normalizeSrc(item.src);
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+
+    return [...defaultAwards, ...adminAwards];
+  }, [gallery]);
 
   const touchStartXRef = useRef<number | null>(null);
 
@@ -194,15 +237,6 @@ export function HomePage({ onNavigate, onEnrol, onBookTrial, onEnquireKit }: Hom
     }
   };
 
-  const scrollToCourses = () => {
-    const el = document.getElementById('courses');
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    } else {
-      onNavigate('/courses');
-    }
-  };
-
   return (
     <>
       {/* 1. HERO (BRIGHT LIGHT) — Soft pastel ambient washes, sunny yellow underline, tilted video frame & floating skill badges */}
@@ -250,34 +284,43 @@ export function HomePage({ onNavigate, onEnrol, onBookTrial, onEnquireKit }: Hom
                 Hands-on live classes that help school students build real projects and confidence.
               </p>
 
-              {/* Hero CTAs led by warm orange (#FF8A3D) button */}
-              <div className="mt-8 flex flex-wrap items-center gap-3 sm:gap-4">
-                <button
-                  type="button"
-                  onClick={() => onBookTrial()}
-                  className="btn-primary min-h-[50px] px-7 text-sm"
+              {/* Hero CTAs kept on ONE line across 320px mobile, tablet, and desktop */}
+              <div className="mt-8 flex flex-nowrap items-stretch gap-1.5 min-[375px]:gap-2 sm:gap-3 lg:gap-2">
+                <a
+                  href="/enroll?type=free-trial"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onBookTrial();
+                  }}
+                  className="btn-primary flex-1 sm:flex-none lg:flex-1 xl:flex-none min-w-0 min-h-[44px] sm:min-h-[48px] xl:min-h-[50px] px-2 min-[375px]:px-2.5 sm:px-4 lg:px-2.5 xl:px-3 py-2 gap-1.5 whitespace-normal sm:whitespace-nowrap text-center leading-tight text-[10px] min-[375px]:text-[11px] sm:text-xs lg:text-[10px] xl:text-[11.5px] tracking-normal sm:tracking-[0.03em] lg:tracking-[0.01em] xl:tracking-[0.02em] no-underline"
                 >
-                  <CalendarCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>Book Free Trial</span>
-                </button>
+                  <CalendarCheck className="hidden sm:block lg:hidden xl:block h-3.5 w-3.5 xl:h-4 xl:w-4 shrink-0" aria-hidden="true" />
+                  <span>Book a Free Trial</span>
+                </a>
 
-                <button
-                  type="button"
-                  onClick={scrollToCourses}
-                  className="btn-secondary min-h-[50px] px-7 text-sm"
+                <a
+                  href="/courses"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigate('/courses');
+                  }}
+                  className="btn-secondary flex-1 sm:flex-none lg:flex-1 xl:flex-none min-w-0 min-h-[44px] sm:min-h-[48px] xl:min-h-[50px] px-2 min-[375px]:px-2.5 sm:px-4 lg:px-2.5 xl:px-3 py-2 gap-1.5 whitespace-normal sm:whitespace-nowrap text-center leading-tight text-[10px] min-[375px]:text-[11px] sm:text-xs lg:text-[10px] xl:text-[11.5px] tracking-normal sm:tracking-[0.03em] lg:tracking-[0.01em] xl:tracking-[0.02em] no-underline"
                 >
-                  <span>Find a course</span>
-                  <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-                </button>
+                  <span>Explore Courses</span>
+                  <ArrowRight className="hidden sm:block lg:hidden xl:block h-3.5 w-3.5 xl:h-4 xl:w-4 shrink-0" aria-hidden="true" />
+                </a>
 
-                <button
-                  type="button"
-                  onClick={() => onNavigate('/contact')}
-                  className="btn-secondary min-h-[50px] px-7 text-sm"
+                <a
+                  href="/school-registration"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigate('/school-registration');
+                  }}
+                  className="btn-secondary flex-1 sm:flex-none lg:flex-1 xl:flex-none min-w-0 min-h-[44px] sm:min-h-[48px] xl:min-h-[50px] px-2 min-[375px]:px-2.5 sm:px-4 lg:px-2.5 xl:px-3 py-2 gap-1.5 whitespace-normal sm:whitespace-nowrap text-center leading-tight text-[10px] min-[375px]:text-[11px] sm:text-xs lg:text-[10px] xl:text-[11.5px] tracking-normal sm:tracking-[0.03em] lg:tracking-[0.01em] xl:tracking-[0.02em] no-underline"
                 >
-                  <Phone className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>Contact Us</span>
-                </button>
+                  <School className="hidden sm:block lg:hidden xl:block h-3.5 w-3.5 xl:h-4 xl:w-4 shrink-0" aria-hidden="true" />
+                  <span>Register Your School</span>
+                </a>
               </div>
 
               <p className="mt-6 text-sm font-semibold text-ink-muted">
@@ -285,12 +328,12 @@ export function HomePage({ onNavigate, onEnrol, onBookTrial, onEnquireKit }: Hom
               </p>
             </div>
 
-            {/* Right column: Tilted rounded video frame with floating Robot & Maths badges */}
-            <div className="lg:col-span-6 relative px-2 sm:px-6 lg:px-4 pt-6 pb-8 lg:py-8">
+            {/* Right column: Modern rounded video frame with soft shadow and floating badges */}
+            <div className="lg:col-span-6 relative px-1 sm:px-4 lg:px-2 pt-8 pb-4 lg:py-8">
               {/* Floating skill badges (reduced-motion safe, never cover Play/Pause control) */}
               <div
                 aria-hidden="true"
-                className="badge-float-1 absolute top-0 left-2 sm:left-3 z-20 inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-white text-ink shadow-soft border border-rule"
+                className="badge-float-1 absolute top-2 left-3 sm:left-6 z-20 inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-white text-ink shadow-soft border border-rule"
               >
                 <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-accent-tint border border-accent-border text-accent-text shrink-0">
                   <Bot className="h-4 w-4" />
@@ -300,7 +343,7 @@ export function HomePage({ onNavigate, onEnrol, onBookTrial, onEnquireKit }: Hom
 
               <div
                 aria-hidden="true"
-                className="badge-float-2 absolute top-2 sm:-top-1 right-2 sm:right-3 z-20 inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-white text-ink shadow-soft border border-rule"
+                className="badge-float-2 absolute top-2 right-3 sm:right-6 z-20 inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-white text-ink shadow-soft border border-rule"
               >
                 <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-highlight/25 border border-highlight/60 text-highlight-text shrink-0">
                   <Calculator className="h-4 w-4" />
@@ -308,11 +351,9 @@ export function HomePage({ onNavigate, onEnrol, onBookTrial, onEnquireKit }: Hom
                 <span className="text-sm font-bold leading-none">Maths</span>
               </div>
 
-              {/* Tilted rounded frame with soft blue shadow */}
-              <div className="relative z-10 w-full rounded-[28px] p-2 sm:p-2.5 bg-white border border-rule shadow-soft transition-transform duration-300 lg:rotate-[2.5deg] lg:hover:rotate-0 motion-reduce:rotate-0">
-                <div className="rounded-[20px] overflow-hidden">
-                  <HeroVideo />
-                </div>
+              {/* Clean rounded frame with soft shadow and even spacing */}
+              <div className="relative z-10 w-full rounded-3xl p-2.5 sm:p-3 bg-white border border-rule shadow-[0_20px_48px_rgba(29,95,209,0.14),0_6px_18px_rgba(31,42,68,0.06)]">
+                <HeroVideo />
               </div>
 
               <p className="mt-4 text-sm text-ink-muted text-center">
@@ -796,28 +837,41 @@ export function HomePage({ onNavigate, onEnrol, onBookTrial, onEnquireKit }: Hom
             </div>
           )}
 
-          <div className="mt-12 rounded-2xl bg-white border border-rule p-6 sm:p-8 shadow-soft flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-            <div className="flex items-start gap-4">
-              <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-highlight/25 border border-highlight/50 text-highlight-text shrink-0 mt-0.5">
-                <Sun className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <div>
-                <h3 className="text-2xl font-bold text-primary leading-snug">
-                  School-holiday Summer Camp
-                </h3>
-                <p className="mt-1 text-base text-ink-muted">
-                  Short 10–12 day holiday workshops packed with fun projects.
-                </p>
+          <div className="mt-12 rounded-2xl bg-white border border-rule p-6 sm:p-8 shadow-soft grid grid-cols-1 md:grid-cols-12 gap-6 lg:gap-8 items-center">
+            <div className="md:col-span-6 flex flex-col items-start gap-5">
+              <div className="flex items-start gap-4">
+                <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-highlight/25 border border-highlight/50 text-highlight-text shrink-0 mt-0.5">
+                  <Sun className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <div>
+                  <h3 className="text-2xl font-bold text-primary leading-snug">
+                    School-holiday Summer Camp
+                  </h3>
+                  <p className="mt-1 text-base text-ink-muted">
+                    Short 10–12 day holiday workshops packed with fun projects.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => onNavigate('/summer-camp')}
+                className="btn-primary min-h-[48px] shrink-0"
+              >
+                <span>View Summer Camp</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="md:col-span-6">
+              <div className="aspect-[2/1] rounded-xl overflow-hidden border border-rule bg-surface">
+                <img
+                  src={SITE_INFO.summerCampImage}
+                  alt={SITE_INFO.summerCampImageAlt}
+                  loading="lazy"
+                  className="w-full h-full object-contain"
+                />
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => onNavigate('/summer-camp')}
-              className="btn-primary min-h-[48px] shrink-0"
-            >
-              <span>View Summer Camp</span>
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </button>
           </div>
         </div>
       </section>
@@ -837,47 +891,8 @@ export function HomePage({ onNavigate, onEnrol, onBookTrial, onEnquireKit }: Hom
       {/* 5b. ROBOTICS KIT SHOWCASE (SOFT BLUE TINT) */}
       <RoboticsKitsSection kits={kits} loading={loading} error={error} onEnquireKit={onEnquireKit} />
 
-      <WaveDivider topColor="#F3F8FF" bottomColor="#FFFFFF" />
-
-      {/* 6. SIMPLIFIED CERTIFICATE SECTION (WHITE) */}
-      <section
-        id="why-us"
-        className="py-16 lg:py-24 bg-background text-ink scroll-mt-20"
-      >
-        <span id="certificate" className="sr-only" aria-hidden="true" />
-        <div className="max-w-[1080px] mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-            <div className="lg:col-span-6 order-2 lg:order-1">
-              <div className="rounded-2xl overflow-hidden border border-rule bg-tint p-2 shadow-soft">
-                <AssetSlot
-                  src={SITE_INFO.certificateImage}
-                  alt={SITE_INFO.certificateImageAlt}
-                  label="Course Certificate"
-                  aspectClassName="aspect-[828/585]"
-                  fit="contain"
-                />
-              </div>
-            </div>
-
-            <div className="lg:col-span-6 order-1 lg:order-2">
-              <div className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-highlight/25 border border-highlight/60 text-highlight-text mb-4">
-                <Award className="h-6 w-6" aria-hidden="true" />
-              </div>
-              <h2 className="text-3xl sm:text-4xl font-bold text-primary leading-tight">
-                Verified Completion Certificate
-              </h2>
-              <p className="mt-3 text-base sm:text-lg text-ink-muted leading-relaxed max-w-[42ch]">
-                Every student earns a certificate after completing their final project.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <WaveDivider topColor="#FFFFFF" bottomColor="#F3F8FF" flip />
-
-      {/* 7. 4-STEP TIMELINE (SOFT BLUE TINT) */}
-      <section className="py-16 lg:py-24 bg-tint text-ink">
+      {/* 6. 4-STEP TIMELINE (SOFT BLUE TINT) */}
+      <section className="py-16 lg:py-24 bg-tint text-ink border-t border-rule">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl mb-12">
             <p className="text-sm font-bold text-accent-text uppercase tracking-wide">How it works</p>
@@ -925,25 +940,68 @@ export function HomePage({ onNavigate, onEnrol, onBookTrial, onEnquireKit }: Hom
         </div>
       </section>
 
-      <WaveDivider topColor="#F3F8FF" bottomColor="#0B0B0D" />
+      <WaveDivider topColor="#F3F8FF" bottomColor="#FFFFFF" />
 
-      {/* 8. STUDENTS FEEDBACK SECTION (BLACK) — Reused existing #reviews section */}
-      <section id="reviews" className="py-16 lg:py-24 bg-[#0B0B0D] text-white scroll-mt-20">
-        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-            {/* Left column: red quote icon, label, heading, copy, 99% stat */}
-            <div className="lg:col-span-5">
-              <div className="flex items-center gap-3">
-                <Quote
-                  className="h-9 w-9 text-[#E53935] fill-[#E53935] shrink-0"
-                  aria-hidden="true"
-                />
-                <p className="text-sm sm:text-base font-bold text-[#EF5350] uppercase tracking-wider">
-                  Students Feedback
-                </p>
-              </div>
+      {/* 7. AWARDS (directly above STUDENTS FEEDBACK) */}
+      <section id="awards" className="scroll-mt-20">
+        <div id="why-us" className="py-16 lg:py-24 bg-background text-ink scroll-mt-20">
+          <span id="certificate" className="sr-only" aria-hidden="true" />
+          <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="max-w-2xl mb-10">
+              <p className="inline-flex items-center gap-2 text-sm font-bold text-accent-text uppercase tracking-wide">
+                <Award className="h-4 w-4" aria-hidden="true" />
+                <span>Awards</span>
+              </p>
+              <h2 className="mt-2 text-3xl sm:text-4xl font-bold text-primary leading-tight">
+                Certificates &amp; Awards
+              </h2>
+              <p className="mt-2 text-base text-ink-muted leading-relaxed">
+                Celebrating our students receiving their course completion certificates.
+              </p>
+            </div>
 
-              <h2 className="mt-4 text-3xl sm:text-4xl lg:text-[2.6rem] font-bold text-white leading-[1.14]">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+              {awardItems.map((item, idx) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setLightboxState({ items: awardItems, index: idx })}
+                  aria-label={`View ${item.title}`}
+                  className="group rounded-2xl overflow-hidden bg-surface border border-rule shadow-soft transition-all duration-300 hover:-translate-y-1 hover:border-primary/50 hover:shadow-soft-hover motion-reduce:hover:translate-y-0 cursor-pointer"
+                >
+                  <div className="aspect-[4/5] bg-[#E7ECEA] overflow-hidden p-1">
+                    <img
+                      src={item.src}
+                      alt={item.alt}
+                      loading="lazy"
+                      className="w-full h-full object-contain object-bottom"
+                    />
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <WaveDivider topColor="#FFFFFF" bottomColor="#0B0B0D" />
+
+        {/* Existing STUDENTS FEEDBACK slider directly below Awards */}
+        <div id="reviews" className="py-16 lg:py-24 bg-[#0B0B0D] text-white scroll-mt-20">
+          <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+              {/* Left column: red quote icon, label, heading, copy, 99% stat */}
+              <div className="lg:col-span-5">
+                <div className="flex items-center gap-3">
+                  <Quote
+                    className="h-9 w-9 text-[#E53935] fill-[#E53935] shrink-0"
+                    aria-hidden="true"
+                  />
+                  <p className="text-sm sm:text-base font-bold text-[#EF5350] uppercase tracking-wider">
+                    Students Feedback
+                  </p>
+                </div>
+
+                <h2 className="mt-4 text-3xl sm:text-4xl lg:text-[2.6rem] font-bold text-white leading-[1.14]">
                 Hear From Our Students
               </h2>
 
@@ -1097,6 +1155,7 @@ export function HomePage({ onNavigate, onEnrol, onBookTrial, onEnquireKit }: Hom
               <span>Book Free Trial</span>
             </button>
           </div>
+        </div>
         </div>
       </section>
 

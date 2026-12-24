@@ -14,12 +14,7 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import {
-  deleteObject,
-  getDownloadURL,
-  ref as storageRef,
-  uploadBytes,
-} from 'firebase/storage';
+import { uploadImageToCloudinary } from './cloudinary';
 import {
   COURSES as STARTER_COURSES,
   REVIEWS as STARTER_REVIEWS,
@@ -48,8 +43,8 @@ import { parseYouTubeUrl } from '../utils/youtube';
 import {
   db,
   handleFirestoreError,
+  normalizeIndianPhone,
   OperationType,
-  storage,
 } from './firebase';
 
 function toMillis(val: unknown): number {
@@ -170,6 +165,7 @@ function mapKitDoc(id: string, data: Record<string, unknown>): ManagedKitItem {
       ? data.sampleStoragePaths.map(String).filter(Boolean).slice(0, 6)
       : [],
     hidden: Boolean(data.hidden),
+    featured: Boolean(data.featured),
     sortOrder: Number(data.sortOrder ?? 0),
     createdAtMs: toMillis(data.createdAt),
     updatedAtMs: toMillis(data.updatedAt),
@@ -186,6 +182,7 @@ function mapEnquiryDoc(id: string, data: Record<string, unknown>): EnquiryRecord
     kitName: typeof data.kitName === 'string' && data.kitName ? data.kitName : undefined,
     parentName: String(data.parentName || ''),
     phone: String(data.phone || ''),
+    phoneVerified: Boolean(data.phoneVerified),
     email: String(data.email || ''),
     preferredBatchTime: String(data.preferredBatchTime || ''),
     message: String(data.message || ''),
@@ -241,6 +238,7 @@ function mapSchoolRegistrationDoc(
     contactName: String(data.contactName || ''),
     designation: String(data.designation || ''),
     phone: String(data.phone || ''),
+    phoneVerified: Boolean(data.phoneVerified),
     email: String(data.email || ''),
     studentCount: Number(data.studentCount ?? 0),
     classes: Array.isArray(data.classes)
@@ -345,6 +343,10 @@ export interface SubmitEnquiryInput {
 
 export async function submitPublicEnquiry(input: SubmitEnquiryInput): Promise<string> {
   const path = 'enquiries';
+  const normalizedPhone = normalizeIndianPhone(input.phone);
+  if (!/^[6-9]\d{9}$/.test(normalizedPhone)) {
+    throw new Error('Enter a valid 10-digit Indian mobile number (starts with 6–9).');
+  }
   const safeSlug = clamp(input.courseSlug.toLowerCase().replace(/[^a-z0-9-]/g, '-'), 80) || 'general';
   const cleanKitName = input.kitName ? clamp(input.kitName, 120) : '';
   const payload: Record<string, unknown> = {
@@ -353,7 +355,7 @@ export async function submitPublicEnquiry(input: SubmitEnquiryInput): Promise<st
     courseSlug: safeSlug,
     courseTitle: clamp(input.courseTitle, 120),
     parentName: clamp(input.parentName, 100),
-    phone: input.phone.replace(/\D/g, '').slice(-10),
+    phone: normalizedPhone,
     email: clamp(input.email, 160),
     preferredBatchTime: clamp(input.preferredBatchTime, 120),
     message: clamp(input.message, 1000),
@@ -412,13 +414,10 @@ export async function submitSchoolRegistration(
     new Set(input.programs.map((p) => clamp(p, 120)).filter(Boolean))
   ).slice(0, 20);
 
-  const cleanDigitsPhone = input.phone.replace(/\D/g, '');
-  const normalizedPhone =
-    cleanDigitsPhone.length === 12 && cleanDigitsPhone.startsWith('91')
-      ? cleanDigitsPhone.slice(2)
-      : cleanDigitsPhone.length === 11 && cleanDigitsPhone.startsWith('0')
-      ? cleanDigitsPhone.slice(1)
-      : cleanDigitsPhone.slice(-10);
+  const normalizedPhone = normalizeIndianPhone(input.phone);
+  if (!/^[6-9]\d{9}$/.test(normalizedPhone)) {
+    throw new Error('Enter a valid 10-digit Indian mobile number (starts with 6–9).');
+  }
 
   const payload: Record<string, unknown> = {
     schoolName: clamp(input.schoolName, 150),
@@ -803,39 +802,14 @@ export async function deleteCourseAdmin(slug: string): Promise<void> {
 }
 
 // -----------------------------------------------------------------------------
-// ADMIN GALLERY MUTATIONS (Firebase Storage upload + Firestore metadata)
+// ADMIN GALLERY MUTATIONS (Cloudinary image upload + Firestore metadata)
 // -----------------------------------------------------------------------------
 export async function uploadGalleryImageAdmin(
   file: File,
-  meta: { title: string; caption: string; category: string; alt: string; order: number }
+  meta: { title: string; caption: string; category: string; alt: string; order: number },
+  onStatus?: (message: string) => void
 ): Promise<ManagedGalleryItem> {
-  const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-  if (!allowed.includes(file.type)) {
-    throw new Error('Please upload a JPEG, PNG, WebP, or GIF image file.');
-  }
-  if (file.size <= 0) {
-    throw new Error('The selected image file is empty.');
-  }
-  if (file.size >= 5 * 1024 * 1024) {
-    throw new Error('Image must be smaller than 5 MB.');
-  }
-
-  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-100);
-  const pathInStorage = `gallery/${Date.now()}-${safeName}`;
-  const fileRef = storageRef(storage, pathInStorage);
-
-  await uploadBytes(fileRef, file, { contentType: file.type });
-  let downloadUrl: string;
-  try {
-    downloadUrl = await getDownloadURL(fileRef);
-  } catch (error) {
-    try {
-      await deleteObject(fileRef);
-    } catch {
-      // Ignore cleanup failure
-    }
-    throw error;
-  }
+  const uploaded = await uploadImageToCloudinary(file, 'gallery', { onStatus });
 
   const fsPath = 'gallery';
   try {
@@ -844,8 +818,8 @@ export async function uploadGalleryImageAdmin(
       caption: clamp(meta.caption, 400),
       category: clamp(meta.category, 60) || 'Showcase',
       type: 'photo',
-      src: downloadUrl,
-      storagePath: pathInStorage,
+      src: uploaded.url,
+      storagePath: uploaded.storagePath,
       alt: clamp(meta.alt || meta.title, 250),
       order: Math.max(0, Math.min(10000, Math.round(meta.order))),
       createdAt: serverTimestamp(),
@@ -858,19 +832,14 @@ export async function uploadGalleryImageAdmin(
       title: clamp(meta.title, 120),
       caption: clamp(meta.caption, 400),
       category: clamp(meta.category, 60) || 'Showcase',
-      src: downloadUrl,
-      storagePath: pathInStorage,
+      src: uploaded.url,
+      storagePath: uploaded.storagePath,
       alt: clamp(meta.alt || meta.title, 250),
       order: Math.max(0, Math.min(10000, Math.round(meta.order))),
       createdAtMs: now,
       updatedAtMs: now,
     };
   } catch (error) {
-    try {
-      await deleteObject(fileRef);
-    } catch (cleanupErr) {
-      console.warn('Could not clean up orphan gallery Storage object:', cleanupErr);
-    }
     handleFirestoreError(error, OperationType.CREATE, fsPath);
   }
 }
@@ -896,20 +865,25 @@ export async function reorderGalleryAdmin(
   }
 }
 
+export async function updateGalleryCategoryAdmin(id: string, category: string): Promise<void> {
+  const path = `gallery/${id}`;
+  const cleanCategory = clamp(category.trim() || 'Showcase', 60);
+  try {
+    await updateDoc(doc(db, 'gallery', id), {
+      category: cleanCategory,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
 export async function deleteGalleryItemAdmin(item: ManagedGalleryItem): Promise<void> {
   const path = `gallery/${item.id}`;
   try {
     await deleteDoc(doc(db, 'gallery', item.id));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
-  }
-
-  if (item.storagePath) {
-    try {
-      await deleteObject(storageRef(storage, item.storagePath));
-    } catch (err) {
-      console.warn('Could not delete Storage object:', err);
-    }
   }
 }
 
@@ -1074,6 +1048,7 @@ export interface KitItemInput {
   sampleImages: string[];
   sampleStoragePaths: string[];
   hidden: boolean;
+  featured?: boolean;
   sortOrder: number;
 }
 
@@ -1093,50 +1068,19 @@ export async function fetchAllKitsAdmin(): Promise<ManagedKitItem[]> {
 }
 
 export async function uploadKitPhotoAdmin(
-  file: File
+  file: File,
+  onStatus?: (message: string) => void
 ): Promise<{ url: string; storagePath: string }> {
-  const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-  if (!allowed.includes(file.type)) {
-    throw new Error('Please upload a JPEG, PNG, WebP, or GIF image file.');
-  }
-  if (file.size <= 0) {
-    throw new Error('The selected image file is empty.');
-  }
-  if (file.size >= 5 * 1024 * 1024) {
-    throw new Error('Image must be smaller than 5 MB.');
-  }
-
-  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-100);
-  const pathInStorage = `kits/${Date.now()}-${Math.random().toString(36).slice(2, 7)}-${safeName}`;
-  const fileRef = storageRef(storage, pathInStorage);
-
-  await uploadBytes(fileRef, file, { contentType: file.type });
-  try {
-    const downloadUrl = await getDownloadURL(fileRef);
-    return { url: downloadUrl, storagePath: pathInStorage };
-  } catch (error) {
-    try {
-      await deleteObject(fileRef);
-    } catch {
-      // Ignore cleanup failure
-    }
-    throw error;
-  }
-}
-
-export async function deleteKitStorageFileSafe(path?: string): Promise<void> {
-  if (!path || !path.startsWith('kits/')) return;
-  try {
-    await deleteObject(storageRef(storage, path));
-  } catch (err) {
-    console.warn('Could not delete kit Storage object:', err);
-  }
+  const uploaded = await uploadImageToCloudinary(file, 'kits', { onStatus });
+  return { url: uploaded.url, storagePath: uploaded.storagePath };
 }
 
 export async function saveKitItemAdmin(input: KitItemInput, id?: string): Promise<void> {
   const path = id ? `kits/${id}` : 'kits';
+  const safeKind: KitItemKind = input.kind === 'category' ? 'category' : 'kit';
+  const isFeatured = safeKind === 'kit' && Boolean(input.featured);
   const payload: Record<string, unknown> = {
-    kind: input.kind === 'category' ? 'category' : 'kit',
+    kind: safeKind,
     title: clamp(input.title, 100),
     badge: clamp(input.badge, 40),
     description: clamp(input.description, 400),
@@ -1149,12 +1093,34 @@ export async function saveKitItemAdmin(input: KitItemInput, id?: string): Promis
       .slice(0, 6),
     sampleStoragePaths: input.sampleStoragePaths.map((s) => clamp(s, 300)).filter(Boolean).slice(0, 6),
     hidden: Boolean(input.hidden),
+    featured: isFeatured,
     sortOrder: Math.max(0, Math.min(10000, Math.round(Number(input.sortOrder) || 0))),
     updatedAt: serverTimestamp(),
   };
 
   try {
-    if (id) {
+    if (isFeatured) {
+      // Atomically ensure only one kit is marked featured at any time.
+      const existingFeatured = await getDocs(
+        query(collection(db, 'kits'), where('featured', '==', true), limit(50))
+      );
+      const batch = writeBatch(db);
+      existingFeatured.docs.forEach((d) => {
+        if (d.id !== id) {
+          batch.update(doc(db, 'kits', d.id), {
+            featured: false,
+            updatedAt: serverTimestamp(),
+          });
+        }
+      });
+      if (id) {
+        batch.update(doc(db, 'kits', id), payload);
+      } else {
+        payload.createdAt = serverTimestamp();
+        batch.set(doc(collection(db, 'kits')), payload);
+      }
+      await batch.commit();
+    } else if (id) {
       await updateDoc(doc(db, 'kits', id), payload);
     } else {
       payload.createdAt = serverTimestamp();
@@ -1205,11 +1171,6 @@ export async function deleteKitItemAdmin(item: ManagedKitItem): Promise<void> {
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
-
-  const pathsToDelete = [item.storagePath, ...item.sampleStoragePaths].filter(
-    (p): p is string => Boolean(p)
-  );
-  await Promise.all(pathsToDelete.map((p) => deleteKitStorageFileSafe(p)));
 }
 
 // All non-logo image files currently in public/images/
@@ -1627,62 +1588,12 @@ export async function fetchAllReviewVideosAdmin(): Promise<ManagedReviewVideo[]>
   }
 }
 
-export async function uploadReviewVideoAssetAdmin(
+export async function uploadReviewVideoThumbnailAdmin(
   file: File,
-  kind: 'video' | 'thumbnail'
+  onStatus?: (message: string) => void
 ): Promise<{ url: string; storagePath: string }> {
-  if (kind === 'thumbnail') {
-    const allowedImages = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-    if (!allowedImages.includes(file.type)) {
-      throw new Error('Please upload a JPEG, PNG, WebP, or GIF thumbnail image.');
-    }
-    if (file.size <= 0) {
-      throw new Error('The selected thumbnail file is empty.');
-    }
-    if (file.size >= 5 * 1024 * 1024) {
-      throw new Error('Thumbnail image must be smaller than 5 MB.');
-    }
-  } else {
-    const allowedVideos = ['video/mp4', 'video/webm', 'video/quicktime'];
-    if (!allowedVideos.includes(file.type)) {
-      throw new Error('Please upload an MP4, WebM, or MOV video file.');
-    }
-    if (file.size <= 0) {
-      throw new Error('The selected video file is empty.');
-    }
-    if (file.size >= 25 * 1024 * 1024) {
-      throw new Error('Video file must be smaller than 25 MB. For larger videos, paste a YouTube link instead.');
-    }
-  }
-
-  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-100);
-  const prefix = kind === 'thumbnail' ? 'thumb' : 'vid';
-  const pathInStorage = `reviewVideos/${prefix}-${Date.now()}-${Math.random()
-    .toString(36)
-    .slice(2, 7)}-${safeName}`;
-  const fileRef = storageRef(storage, pathInStorage);
-
-  await uploadBytes(fileRef, file, { contentType: file.type });
-  try {
-    const downloadUrl = await getDownloadURL(fileRef);
-    return { url: downloadUrl, storagePath: pathInStorage };
-  } catch (error) {
-    try {
-      await deleteObject(fileRef);
-    } catch {
-      // Ignore cleanup failure
-    }
-    throw error;
-  }
-}
-
-export async function deleteReviewVideoStorageFileSafe(path?: string): Promise<void> {
-  if (!path || !path.startsWith('reviewVideos/')) return;
-  try {
-    await deleteObject(storageRef(storage, path));
-  } catch (err) {
-    console.warn('Could not delete review video Storage object:', err);
-  }
+  const uploaded = await uploadImageToCloudinary(file, 'review-thumbnails', { onStatus });
+  return { url: uploaded.url, storagePath: uploaded.storagePath };
 }
 
 export interface ReviewVideoInput {
@@ -1790,11 +1701,6 @@ export async function deleteReviewVideoAdmin(item: ManagedReviewVideo): Promise<
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
-
-  await Promise.all([
-    deleteReviewVideoStorageFileSafe(item.videoStoragePath),
-    deleteReviewVideoStorageFileSafe(item.thumbnailStoragePath),
-  ]);
 }
 
 

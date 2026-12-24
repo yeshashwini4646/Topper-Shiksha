@@ -57,8 +57,9 @@ export function SummerCampPage({ onNavigate, onEnrol }: SummerCampPageProps) {
                   src={SITE_INFO.summerCampImage}
                   alt={SITE_INFO.summerCampImageAlt}
                   label="Summer Camp Feature Image"
-                  aspectClassName="aspect-[16/10]"
-                  fit="cover"
+                  aspectClassName="aspect-[2/1]"
+                  fit="contain"
+                  loading="eager"
                 />
               </div>
             </div>

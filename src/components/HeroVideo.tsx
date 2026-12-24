@@ -71,7 +71,7 @@ export function HeroVideo() {
   };
 
   return (
-    <div className="relative w-full aspect-video rounded-2xl overflow-hidden bg-tint border-2 border-white shadow-[0_16px_40px_rgba(29,95,209,0.14)]">
+    <div className="relative w-full aspect-video rounded-[18px] overflow-hidden bg-tint">
       <video
         ref={videoRef}
         src="/videos/hero.mp4"
@@ -92,7 +92,7 @@ export function HeroVideo() {
         onClick={handleTogglePlayback}
         aria-label={isPlaying ? 'Pause video' : 'Play video'}
         aria-pressed={!isPlaying}
-        className="absolute bottom-3 right-3 inline-flex items-center justify-center gap-2 min-h-[44px] min-w-[44px] px-3.5 rounded-xl bg-white/95 backdrop-blur-sm text-ink text-sm font-bold border border-rule shadow-soft hover:bg-tint hover:border-primary hover:text-primary active:scale-[0.97] transition-all duration-150 focus-visible:outline-primary"
+        className="absolute bottom-3 right-3 sm:bottom-4 sm:right-4 inline-flex items-center justify-center gap-2 min-h-[44px] min-w-[44px] px-3.5 rounded-xl bg-white/95 backdrop-blur-sm text-ink text-sm font-bold border border-rule shadow-soft hover:bg-tint hover:border-primary hover:text-primary active:scale-[0.97] transition-all duration-150 focus-visible:outline-primary"
       >
         {isPlaying ? (
           <>

@@ -162,6 +162,7 @@ export interface ManagedKitItem {
   sampleImages: string[];
   sampleStoragePaths: string[];
   hidden: boolean;
+  featured?: boolean;
   sortOrder: number;
   createdAtMs: number;
   updatedAtMs: number;
@@ -176,6 +177,7 @@ export interface EnquiryRecord {
   kitName?: string;
   parentName: string;
   phone: string;
+  phoneVerified?: boolean;
   email: string;
   preferredBatchTime: string;
   message: string;
@@ -219,6 +221,7 @@ export interface SchoolRegistrationRecord {
   contactName: string;
   designation: string;
   phone: string;
+  phoneVerified?: boolean;
   email: string;
   studentCount: number;
   classes: number[];

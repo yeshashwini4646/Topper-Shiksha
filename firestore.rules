@@ -193,7 +193,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'childName', 'childClass', 'courseSlug', 'courseTitle', 'kitName',
-          'parentName', 'phone', 'email', 'preferredBatchTime',
+          'parentName', 'phone', 'phoneVerified', 'email', 'preferredBatchTime',
           'message', 'consent', 'enquiryType', 'status', 'notes',
           'registrationId', 'createdAt', 'updatedAt'
         ])
@@ -206,6 +206,7 @@ service cloud.firestore {
         && isBoundedString(data.parentName, 2, 100)
         && isBoundedString(data.phone, 10, 10)
         && data.phone.matches('^[6-9][0-9]{9}$')
+        && (!('phoneVerified' in data) || data.phoneVerified is bool)
         && isValidOptionalEmail(data, 'email', 160)
         && isBoundedString(data.preferredBatchTime, 2, 120)
         && isBoundedString(data.message, 0, 1000)
@@ -275,7 +276,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'kind', 'title', 'badge', 'description', 'image', 'storagePath',
           'imageAlt', 'sampleImages', 'sampleStoragePaths', 'hidden',
-          'sortOrder', 'createdAt', 'updatedAt'
+          'featured', 'sortOrder', 'createdAt', 'updatedAt'
         ])
         && data.kind in ['kit', 'category']
         && isBoundedString(data.title, 2, 100)
@@ -287,6 +288,7 @@ service cloud.firestore {
         && isValidArraySizeAndFirst(data.sampleImages, 6, 'string')
         && (!('sampleStoragePaths' in data) || isValidArraySizeAndFirst(data.sampleStoragePaths, 6, 'string'))
         && data.hidden is bool
+        && (!('featured' in data) || data.featured is bool)
         && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 10000
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -301,7 +303,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'schoolName', 'board', 'address', 'city', 'pincode',
-          'contactName', 'designation', 'phone', 'email',
+          'contactName', 'designation', 'phone', 'phoneVerified', 'email',
           'studentCount', 'classes', 'programs', 'message',
           'status', 'notes', 'createdAt', 'updatedAt'
         ])
@@ -315,6 +317,7 @@ service cloud.firestore {
         && isBoundedString(data.designation, 2, 100)
         && isBoundedString(data.phone, 10, 10)
         && data.phone.matches('^[6-9][0-9]{9}$')
+        && (!('phoneVerified' in data) || data.phoneVerified is bool)
         && isBoundedString(data.email, 5, 160)
         && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
         && data.studentCount is number && data.studentCount >= 1 && data.studentCount <= 50000
@@ -461,6 +464,7 @@ service cloud.firestore {
 
       allow create: if isValidId(enquiryId)
         && isValidEnquiry(incoming())
+        && !('phoneVerified' in incoming())
         && incoming().status == 'New'
         && incoming().notes == ''
         && !('registrationId' in incoming())
@@ -558,7 +562,7 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'kind', 'title', 'badge', 'description', 'image', 'storagePath',
           'imageAlt', 'sampleImages', 'sampleStoragePaths', 'hidden',
-          'sortOrder', 'updatedAt'
+          'featured', 'sortOrder', 'updatedAt'
         ]);
 
       allow delete: if isAdmin() && isValidId(kitId);
@@ -587,6 +591,7 @@ service cloud.firestore {
 
       allow create: if isValidId(registrationId)
         && isValidSchoolRegistration(incoming())
+        && !('phoneVerified' in incoming())
         && incoming().status == 'New'
         && incoming().notes == ''
         && incoming().createdAt == request.time

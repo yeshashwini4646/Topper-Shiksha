@@ -11,6 +11,7 @@ import {
   MessageCircle,
   Phone,
   Search,
+  ShieldCheck,
   Trash2,
   Users,
 } from 'lucide-react';
@@ -257,6 +258,12 @@ export function AdminSchoolRegistrations({
                       >
                         {item.status}
                       </span>
+                      {item.phoneVerified && (
+                        <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-lg bg-success-tint border border-success/40 text-success-dark">
+                          <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          <span>Phone verified</span>
+                        </span>
+                      )}
                     </div>
 
                     <p className="text-sm text-ink-muted">
@@ -387,10 +394,16 @@ export function AdminSchoolRegistrations({
                         <Phone className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Mobile</span>
                       </dt>
-                      <dd className="mt-0.5 text-ink tabular-nums">
+                      <dd className="mt-0.5 text-ink tabular-nums flex flex-wrap items-center gap-2">
                         <a href={`tel:+91${item.phone}`} className="underline">
                           +91 {item.phone}
                         </a>
+                        {item.phoneVerified && (
+                          <span className="inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-md bg-success-tint border border-success/40 text-success-dark">
+                            <ShieldCheck className="h-3 w-3 shrink-0" aria-hidden="true" />
+                            <span>Phone verified</span>
+                          </span>
+                        )}
                       </dd>
                     </div>
                     <div>

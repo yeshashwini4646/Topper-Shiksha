@@ -15,7 +15,6 @@ import {
 } from 'lucide-react';
 import {
   deleteKitItemAdmin,
-  deleteKitStorageFileSafe,
   reorderKitsAdmin,
   saveKitItemAdmin,
   toggleKitHiddenAdmin,
@@ -40,6 +39,7 @@ interface KitFormState {
   sampleImages: string[];
   sampleStoragePaths: string[];
   hidden: boolean;
+  featured: boolean;
   sortOrder: number;
 }
 
@@ -54,6 +54,7 @@ const EMPTY_FORM: KitFormState = {
   sampleImages: [],
   sampleStoragePaths: [],
   hidden: false,
+  featured: false,
   sortOrder: 0,
 };
 
@@ -100,6 +101,7 @@ export function AdminKits({ kits, onChanged }: AdminKitsProps) {
       sampleImages: [...item.sampleImages],
       sampleStoragePaths: [...item.sampleStoragePaths],
       hidden: item.hidden,
+      featured: item.kind === 'kit' && Boolean(item.featured),
       sortOrder: item.sortOrder,
     });
     setFormOpen(true);
@@ -120,17 +122,15 @@ export function AdminKits({ kits, onChanged }: AdminKitsProps) {
     setUploadingMain(true);
     setFeedback(null);
     try {
-      const previousPath = form.storagePath;
-      const uploaded = await uploadKitPhotoAdmin(file);
+      const uploaded = await uploadKitPhotoAdmin(file, (msg) =>
+        setFeedback({ type: 'ok', text: msg })
+      );
       setForm((prev) => ({
         ...prev,
         image: uploaded.url,
         storagePath: uploaded.storagePath,
       }));
-      if (previousPath && previousPath !== uploaded.storagePath && !editingId) {
-        await deleteKitStorageFileSafe(previousPath);
-      }
-      setFeedback({ type: 'ok', text: 'Main photo uploaded to Firebase Storage.' });
+      setFeedback({ type: 'ok', text: 'Main photo uploaded.' });
     } catch (err) {
       setFeedback({ type: 'err', text: formatReadableError(err) });
     } finally {
@@ -154,7 +154,9 @@ export function AdminKits({ kits, onChanged }: AdminKitsProps) {
     const uploadedPaths: string[] = [];
     try {
       for (const file of files) {
-        const res = await uploadKitPhotoAdmin(file);
+        const res = await uploadKitPhotoAdmin(file, (msg) =>
+          setFeedback({ type: 'ok', text: msg })
+        );
         uploadedUrls.push(res.url);
         uploadedPaths.push(res.storagePath);
       }
@@ -168,9 +170,6 @@ export function AdminKits({ kits, onChanged }: AdminKitsProps) {
         text: `Uploaded ${uploadedUrls.length} sample project ${uploadedUrls.length === 1 ? 'photo' : 'photos'}.`,
       });
     } catch (err) {
-      if (uploadedPaths.length > 0) {
-        await Promise.all(uploadedPaths.map((p) => deleteKitStorageFileSafe(p)));
-      }
       setFeedback({ type: 'err', text: formatReadableError(err) });
     } finally {
       setUploadingSamples(false);
@@ -207,6 +206,7 @@ export function AdminKits({ kits, onChanged }: AdminKitsProps) {
           sampleImages: form.kind === 'kit' ? form.sampleImages : [],
           sampleStoragePaths: form.kind === 'kit' ? form.sampleStoragePaths : [],
           hidden: form.hidden,
+          featured: form.kind === 'kit' ? form.featured : false,
           sortOrder: form.sortOrder,
         },
         editingId || undefined
@@ -269,7 +269,13 @@ export function AdminKits({ kits, onChanged }: AdminKitsProps) {
       setConfirmDeleteId(null);
       if (editingId === item.id) closeForm();
       await onChanged();
-      setFeedback({ type: 'ok', text: `"${item.title}" deleted.` });
+      const hasCloudinary =
+        Boolean(item.storagePath?.startsWith('cloudinary:')) ||
+        item.sampleStoragePaths.some((p) => p.startsWith('cloudinary:'));
+      const note = hasCloudinary
+        ? ' To free storage space, you can also delete the files from your Cloudinary Media Library.'
+        : '';
+      setFeedback({ type: 'ok', text: `"${item.title}" removed from website.${note}` });
     } catch (err) {
       setFeedback({ type: 'err', text: formatReadableError(err) });
     } finally {
@@ -327,10 +333,19 @@ export function AdminKits({ kits, onChanged }: AdminKitsProps) {
                     {item.badge}
                   </span>
                 )}
-                {item.hidden && (
-                  <span className="absolute top-2 right-2 px-2 py-0.5 rounded bg-white/95 border border-rule text-ink-muted text-xs font-semibold">
-                    Hidden
-                  </span>
+                {(item.hidden || (item.kind === 'kit' && item.featured)) && (
+                  <div className="absolute top-2 right-2 flex flex-col items-end gap-1">
+                    {item.kind === 'kit' && item.featured && (
+                      <span className="px-2 py-0.5 rounded bg-primary text-white text-xs font-bold shadow-soft">
+                        Featured
+                      </span>
+                    )}
+                    {item.hidden && (
+                      <span className="px-2 py-0.5 rounded bg-white/95 border border-rule text-ink-muted text-xs font-semibold">
+                        Hidden
+                      </span>
+                    )}
+                  </div>
                 )}
               </div>
 
@@ -433,7 +448,7 @@ export function AdminKits({ kits, onChanged }: AdminKitsProps) {
         <div>
           <h2 className="text-xl font-bold text-ink">Robotics Kits &amp; Category Tiles</h2>
           <p className="text-sm text-ink-muted">
-            Manage the “Get started with our kits” section on the home page. Upload photos under 5 MB (JPEG, PNG, WebP, or GIF).
+            Manage the “Get started with our kits” section on the home page. Upload photos under 5 MB (JPEG, PNG, or WebP).
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -508,7 +523,14 @@ export function AdminKits({ kits, onChanged }: AdminKitsProps) {
               <select
                 id="kit-kind"
                 value={form.kind}
-                onChange={(e) => setForm((prev) => ({ ...prev, kind: e.target.value as KitItemKind }))}
+                onChange={(e) => {
+                  const nextKind = e.target.value as KitItemKind;
+                  setForm((prev) => ({
+                    ...prev,
+                    kind: nextKind,
+                    featured: nextKind === 'kit' ? prev.featured : false,
+                  }));
+                }}
                 className="w-full min-h-[44px] px-3 rounded-lg border border-rule bg-background text-ink text-base"
               >
                 <option value="kit">Kit card (Row 1 — 3 per row)</option>
@@ -589,7 +611,7 @@ export function AdminKits({ kits, onChanged }: AdminKitsProps) {
                 <p className="text-sm font-bold text-ink">
                   {form.kind === 'kit' ? 'Main kit box photo' : 'Square category photo'}
                 </p>
-                <p className="text-xs text-ink-muted">JPEG, PNG, WebP, or GIF under 5 MB.</p>
+                <p className="text-xs text-ink-muted">JPEG, PNG, or WebP under 5 MB (large images are compressed automatically).</p>
               </div>
               <label className="btn-secondary min-h-[40px] px-3 text-sm cursor-pointer">
                 <Upload className="h-4 w-4" aria-hidden="true" />
@@ -597,7 +619,7 @@ export function AdminKits({ kits, onChanged }: AdminKitsProps) {
                 <input
                   ref={mainFileRef}
                   type="file"
-                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  accept="image/jpeg,image/png,image/webp"
                   disabled={uploadingMain}
                   onChange={(e) => void handleMainPhotoUpload(e.target.files?.[0])}
                   className="sr-only"
@@ -641,7 +663,7 @@ export function AdminKits({ kits, onChanged }: AdminKitsProps) {
                     ref={sampleFilesRef}
                     type="file"
                     multiple
-                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    accept="image/jpeg,image/png,image/webp"
                     disabled={uploadingSamples || form.sampleImages.length >= 6}
                     onChange={(e) => void handleSamplePhotosUpload(e.target.files)}
                     className="sr-only"
@@ -669,15 +691,34 @@ export function AdminKits({ kits, onChanged }: AdminKitsProps) {
             </div>
           )}
 
-          <label className="inline-flex items-center gap-2.5 text-sm font-semibold text-ink cursor-pointer">
-            <input
-              type="checkbox"
-              checked={form.hidden}
-              onChange={(e) => setForm((prev) => ({ ...prev, hidden: e.target.checked }))}
-              className="h-4 w-4 accent-primary"
-            />
-            <span>Hide from public website</span>
-          </label>
+          <div className="flex flex-col sm:flex-row sm:items-start gap-4 sm:gap-8">
+            {form.kind === 'kit' && (
+              <div className="space-y-1">
+                <label className="inline-flex items-center gap-2.5 text-sm font-semibold text-ink cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.featured}
+                    onChange={(e) => setForm((prev) => ({ ...prev, featured: e.target.checked }))}
+                    className="h-4 w-4 accent-primary"
+                  />
+                  <span>Show as featured kit</span>
+                </label>
+                <p className="text-xs text-ink-muted pl-6">
+                  Only one kit can be featured. Checking this unfeatures any other kit.
+                </p>
+              </div>
+            )}
+
+            <label className="inline-flex items-center gap-2.5 text-sm font-semibold text-ink cursor-pointer">
+              <input
+                type="checkbox"
+                checked={form.hidden}
+                onChange={(e) => setForm((prev) => ({ ...prev, hidden: e.target.checked }))}
+                className="h-4 w-4 accent-primary"
+              />
+              <span>Hide from public website</span>
+            </label>
+          </div>
 
           <div className="flex flex-wrap gap-3">
             <button

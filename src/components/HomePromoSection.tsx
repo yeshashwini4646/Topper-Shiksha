@@ -172,33 +172,36 @@ export function HomePromoSection({
                 </ul>
               )}
 
-              {/* CTA buttons: full-width stacked on mobile, inline on larger screens */}
-              <div className="mt-7 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3">
+              {/* CTA buttons: kept in ONE line across phones, tablet, and desktop with equal height and spacing */}
+              <div className="mt-7 flex flex-nowrap items-stretch gap-1.5 min-[375px]:gap-2 sm:gap-2.5 lg:gap-2 xl:gap-2.5">
                 <button
                   type="button"
                   onClick={handleBookTrial}
-                  className="btn-primary w-full sm:w-auto min-h-[50px] px-7 text-sm"
+                  className="btn-primary flex-1 min-w-0 min-h-[44px] sm:min-h-[50px] px-1.5 min-[375px]:px-2 sm:px-3 lg:px-2 xl:px-3 gap-1 sm:gap-1.5 text-[9.5px] min-[375px]:text-[10.5px] sm:text-[11px] lg:text-[9.5px] xl:text-[11.5px] tracking-normal sm:tracking-[0.02em] lg:tracking-normal xl:tracking-[0.02em] whitespace-nowrap"
                 >
-                  <CalendarCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>Book Free Trial</span>
+                  <CalendarCheck className="hidden sm:block lg:hidden xl:block h-3.5 w-3.5 xl:h-4 xl:w-4 shrink-0" aria-hidden="true" />
+                  <span className="sm:hidden">Free Trial</span>
+                  <span className="hidden sm:inline">Book Free Trial</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => onNavigate('/courses')}
-                  className="btn-secondary w-full sm:w-auto min-h-[50px] px-6 text-sm"
+                  className="btn-secondary flex-1 min-w-0 min-h-[44px] sm:min-h-[50px] px-1.5 min-[375px]:px-2 sm:px-3 lg:px-2 xl:px-3 gap-1 sm:gap-1.5 text-[9.5px] min-[375px]:text-[10.5px] sm:text-[11px] lg:text-[9.5px] xl:text-[11.5px] tracking-normal sm:tracking-[0.02em] lg:tracking-normal xl:tracking-[0.02em] whitespace-nowrap"
                 >
-                  <Compass className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>Explore Courses</span>
+                  <Compass className="hidden sm:block lg:hidden xl:block h-3.5 w-3.5 xl:h-4 xl:w-4 shrink-0" aria-hidden="true" />
+                  <span className="sm:hidden">Courses</span>
+                  <span className="hidden sm:inline">Explore Courses</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => onNavigate('/school-registration')}
-                  className="btn-secondary w-full sm:w-auto min-h-[50px] px-6 text-sm"
+                  className="btn-secondary flex-1 min-w-0 min-h-[44px] sm:min-h-[50px] px-1.5 min-[375px]:px-2 sm:px-3 lg:px-2 xl:px-3 gap-1 sm:gap-1.5 text-[9.5px] min-[375px]:text-[10.5px] sm:text-[11px] lg:text-[9.5px] xl:text-[11.5px] tracking-normal sm:tracking-[0.02em] lg:tracking-normal xl:tracking-[0.02em] whitespace-nowrap"
                 >
-                  <Building2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>Register Your School</span>
+                  <Building2 className="hidden sm:block lg:hidden xl:block h-3.5 w-3.5 xl:h-4 xl:w-4 shrink-0" aria-hidden="true" />
+                  <span className="sm:hidden">For Schools</span>
+                  <span className="hidden sm:inline">Register Your School</span>
                 </button>
               </div>
             </div>

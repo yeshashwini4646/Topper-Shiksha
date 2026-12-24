@@ -7,6 +7,7 @@ import {
   Download,
   MessageCircle,
   Search,
+  ShieldCheck,
   Trash2,
   UserPlus,
 } from 'lucide-react';
@@ -400,6 +401,12 @@ export function AdminEnquiries({ enquiries, onChanged }: AdminEnquiriesProps) {
                         <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-lg bg-primary-tint border border-primary/40 text-primary">
                           <Box className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                           <span>Kit: {item.kitName}</span>
+                        </span>
+                      )}
+                      {item.phoneVerified && (
+                        <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-lg bg-success-tint border border-success/40 text-success-dark">
+                          <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          <span>Phone verified</span>
                         </span>
                       )}
                       {item.registrationId && (

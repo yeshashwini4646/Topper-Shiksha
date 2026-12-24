@@ -12,11 +12,21 @@ import {
   deleteGalleryItemAdmin,
   importSiteImagesToGalleryAdmin,
   reorderGalleryAdmin,
+  updateGalleryCategoryAdmin,
   uploadGalleryImageAdmin,
 } from '../../lib/db';
 import { formatReadableError } from '../../lib/firebase';
-import { isCourseGalleryItem } from '../../utils/galleryFilter';
+import { isAwardGalleryItem, isCourseGalleryItem } from '../../utils/galleryFilter';
 import type { ManagedGalleryItem } from '../../types';
+
+const GALLERY_CATEGORY_OPTIONS = [
+  'Classroom',
+  'Showcase',
+  'Awards',
+  'Certificates',
+  'Feedback',
+  'Events',
+] as const;
 
 interface AdminGalleryProps {
   items: ManagedGalleryItem[];
@@ -51,20 +61,24 @@ export function AdminGallery({ items, onChanged }: AdminGalleryProps) {
     setFeedback(null);
     try {
       const maxOrder = items.reduce((max, item) => Math.max(max, item.order), -1);
-      await uploadGalleryImageAdmin(selectedFile, {
-        title: title.trim(),
-        category: category.trim() || 'Showcase',
-        caption: caption.trim(),
-        alt: alt.trim() || title.trim(),
-        order: maxOrder + 1,
-      });
+      await uploadGalleryImageAdmin(
+        selectedFile,
+        {
+          title: title.trim(),
+          category: category.trim() || 'Showcase',
+          caption: caption.trim(),
+          alt: alt.trim() || title.trim(),
+          order: maxOrder + 1,
+        },
+        (msg) => setFeedback({ type: 'ok', text: msg })
+      );
       setSelectedFile(null);
       setTitle('');
       setCaption('');
       setAlt('');
       if (fileInputRef.current) fileInputRef.current.value = '';
       await onChanged();
-      setFeedback({ type: 'ok', text: 'Image uploaded to Firebase Storage and added to gallery.' });
+      setFeedback({ type: 'ok', text: 'Image uploaded and added to gallery.' });
     } catch (err) {
       setFeedback({
         type: 'err',
@@ -126,6 +140,30 @@ export function AdminGallery({ items, onChanged }: AdminGalleryProps) {
     }
   };
 
+  const handleCategoryChange = async (item: ManagedGalleryItem, nextCategory: string) => {
+    if (!nextCategory || nextCategory === item.category) return;
+    setBusyId(item.id);
+    setFeedback(null);
+    try {
+      await updateGalleryCategoryAdmin(item.id, nextCategory);
+      await onChanged();
+      setFeedback({
+        type: 'ok',
+        text:
+          nextCategory === 'Awards'
+            ? `"${item.title}" moved to Awards (Certificates & Awards section).`
+            : `"${item.title}" category updated to ${nextCategory}.`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'err',
+        text: formatReadableError(err),
+      });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const handleDelete = async (item: ManagedGalleryItem) => {
     setBusyId(item.id);
     setFeedback(null);
@@ -133,7 +171,10 @@ export function AdminGallery({ items, onChanged }: AdminGalleryProps) {
       await deleteGalleryItemAdmin(item);
       setConfirmDeleteId(null);
       await onChanged();
-      setFeedback({ type: 'ok', text: 'Gallery item deleted.' });
+      const note = item.storagePath?.startsWith('cloudinary:')
+        ? ' To free storage space, you can also delete it from your Cloudinary Media Library.'
+        : '';
+      setFeedback({ type: 'ok', text: `Gallery item removed from website.${note}` });
     } catch (err) {
       setFeedback({
         type: 'err',
@@ -154,7 +195,7 @@ export function AdminGallery({ items, onChanged }: AdminGalleryProps) {
           <div>
             <h2 className="text-xl font-bold text-ink">Upload gallery image</h2>
             <p className="text-sm text-ink-muted">
-              Upload new images to Firebase Storage (JPEG, PNG, WebP, or GIF under 5 MB), or import existing site images from public/images (logos excluded).
+              Upload new images (JPEG, PNG, or WebP under 5 MB; large images are compressed automatically), or import existing site images from public/images (logos excluded).
             </p>
           </div>
           <button
@@ -177,7 +218,7 @@ export function AdminGallery({ items, onChanged }: AdminGalleryProps) {
               ref={fileInputRef}
               id="gal-file"
               type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif"
+              accept="image/jpeg,image/png,image/webp"
               onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
               className="block w-full text-sm text-ink file:mr-4 file:py-2.5 file:px-4 file:rounded-lg file:border-0 file:bg-tint file:text-ink file:font-semibold hover:file:bg-rule"
             />
@@ -201,14 +242,19 @@ export function AdminGallery({ items, onChanged }: AdminGalleryProps) {
             <label htmlFor="gal-cat" className="block text-sm font-semibold text-ink mb-1">
               Category
             </label>
-            <input
+            <select
               id="gal-cat"
               required
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              placeholder="Showcase, Robotics, Workshop..."
               className="w-full min-h-[44px] px-3 rounded-lg border border-rule bg-background text-ink"
-            />
+            >
+              {GALLERY_CATEGORY_OPTIONS.map((opt) => (
+                <option key={opt} value={opt}>
+                  {opt === 'Awards' ? 'Awards (Certificates & Awards)' : opt}
+                </option>
+              ))}
+            </select>
           </div>
 
           <div>
@@ -283,16 +329,47 @@ export function AdminGallery({ items, onChanged }: AdminGalleryProps) {
                     <p className="text-xs font-semibold text-ink-muted">
                       #{idx + 1} · {item.category}
                     </p>
-                    {isCourseGalleryItem(item) && (
+                    {isAwardGalleryItem(item) ? (
+                      <span className="text-[11px] font-bold text-primary">
+                        Shown in Awards
+                      </span>
+                    ) : isCourseGalleryItem(item) ? (
                       <span className="text-[11px] font-bold text-accent-text">
                         Hidden on Home
                       </span>
-                    )}
+                    ) : null}
                   </div>
                   <h3 className="text-base font-bold text-ink">{item.title}</h3>
                   {item.caption && (
                     <p className="mt-1 text-sm text-ink-muted line-clamp-2">{item.caption}</p>
                   )}
+
+                  <div className="mt-3">
+                    <label
+                      htmlFor={`gal-item-cat-${item.id}`}
+                      className="block text-xs font-semibold text-ink-muted mb-1"
+                    >
+                      Category / section
+                    </label>
+                    <select
+                      id={`gal-item-cat-${item.id}`}
+                      disabled={busyId === item.id}
+                      value={item.category}
+                      onChange={(e) => void handleCategoryChange(item, e.target.value)}
+                      className="w-full min-h-[38px] px-2.5 rounded-lg border border-rule bg-background text-ink text-sm"
+                    >
+                      {!GALLERY_CATEGORY_OPTIONS.includes(
+                        item.category as (typeof GALLERY_CATEGORY_OPTIONS)[number]
+                      ) && (
+                        <option value={item.category}>{item.category}</option>
+                      )}
+                      {GALLERY_CATEGORY_OPTIONS.map((opt) => (
+                        <option key={opt} value={opt}>
+                          {opt === 'Awards' ? 'Awards (move to Awards)' : opt}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
 
                 <div className="flex items-center gap-2 pt-3 border-t border-rule">

@@ -15,7 +15,11 @@ import {
 import type { EnquiryType } from '../types';
 import { usePublicData } from '../contexts/PublicDataContext';
 import { submitPublicEnquiry } from '../lib/db';
-import { formatReadableError, isQuotaExceededError } from '../lib/firebase';
+import {
+  formatReadableError,
+  isQuotaExceededError,
+  normalizeIndianPhone,
+} from '../lib/firebase';
 import { getAgeGroupLabel } from '../utils/courseMeta';
 
 interface EnquiryFormProps {
@@ -60,17 +64,6 @@ interface FormErrors {
   email?: string;
   preferredBatchTime?: string;
   consent?: string;
-}
-
-function normalizeIndianPhone(raw: string): string {
-  const digits = raw.replace(/\D/g, '');
-  if (digits.length === 12 && digits.startsWith('91')) {
-    return digits.slice(2);
-  }
-  if (digits.length === 11 && digits.startsWith('0')) {
-    return digits.slice(1);
-  }
-  return digits;
 }
 
 function getCourseLabel(
@@ -181,8 +174,8 @@ export function EnquiryForm({
     if (!form.parentName.trim() || form.parentName.trim().length < 2) {
       next.parentName = 'Please enter the parent or guardian name.';
     }
-    const cleanPhone = normalizeIndianPhone(form.phone);
-    if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
+    const cleanPhoneVal = normalizeIndianPhone(form.phone);
+    if (!/^[6-9]\d{9}$/.test(cleanPhoneVal)) {
       next.phone = 'Enter a valid 10-digit Indian mobile number (starts with 6–9).';
     }
     const trimmedEmail = form.email.trim();
@@ -684,7 +677,7 @@ export function EnquiryForm({
                 Indian mobile number <span className="text-error">*</span>
               </label>
               <div className="flex">
-                <span className="inline-flex items-center px-3.5 rounded-l-lg border border-r-0 border-rule bg-tint text-ink font-semibold text-base tabular-nums">
+                <span className="inline-flex items-center px-3 rounded-l-lg border border-r-0 border-rule bg-tint text-ink font-semibold text-base tabular-nums">
                   +91
                 </span>
                 <input
@@ -692,10 +685,12 @@ export function EnquiryForm({
                   type="tel"
                   inputMode="numeric"
                   autoComplete="tel-national"
-                  placeholder="98765 43210"
+                  maxLength={10}
+                  placeholder="9876543210"
                   value={form.phone}
                   onChange={(e) => {
-                    setForm((prev) => ({ ...prev, phone: e.target.value }));
+                    const digits = e.target.value.replace(/\D/g, '').slice(0, 10);
+                    setForm((prev) => ({ ...prev, phone: digits }));
                     if (errors.phone) setErrors((prev) => ({ ...prev, phone: undefined }));
                   }}
                   aria-invalid={Boolean(errors.phone)}
@@ -861,7 +856,7 @@ export function EnquiryForm({
             <button
               type="submit"
               disabled={isSubmitting}
-              className="btn-primary min-h-[52px] flex-1 sm:flex-none px-6"
+              className="btn-primary min-h-[52px] flex-1 sm:flex-none px-6 disabled:opacity-60 disabled:cursor-not-allowed"
             >
               <span>{isSubmitting ? 'Saving...' : submitLabel}</span>
               {!isSubmitting && <ArrowRight className="h-4 w-4" aria-hidden="true" />}

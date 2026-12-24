@@ -321,6 +321,10 @@
           "maxLength": 10,
           "pattern": "^[6-9][0-9]{9}$"
         },
+        "phoneVerified": {
+          "type": "boolean",
+          "description": "True when mobile number was verified via Firebase Phone Auth OTP on submission."
+        },
         "email": {
           "type": "string",
           "maxLength": 160
@@ -560,6 +564,10 @@
         "hidden": {
           "type": "boolean"
         },
+        "featured": {
+          "type": "boolean",
+          "description": "True for the single kit displayed in the featured showcase box on the home page."
+        },
         "sortOrder": {
           "type": "number"
         },
@@ -630,6 +638,10 @@
           "minLength": 10,
           "maxLength": 10,
           "pattern": "^[6-9][0-9]{9}$"
+        },
+        "phoneVerified": {
+          "type": "boolean",
+          "description": "True when mobile number was verified via Firebase Phone Auth OTP on submission."
         },
         "email": {
           "type": "string",

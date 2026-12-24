@@ -24,7 +24,6 @@ import {
   getDocFromServer,
   getFirestore,
 } from 'firebase/firestore';
-import { getStorage } from 'firebase/storage';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 export const ADMIN_EMAIL = 'yeshashwinin50@gmail.com';
@@ -59,7 +58,26 @@ export const isAppCheckEnabled = Boolean(appCheck);
 
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
-export const storage = getStorage(app);
+
+export function normalizeIndianPhone(raw: string): string {
+  const digits = raw.replace(/\D/g, '');
+  if (digits.length === 12 && digits.startsWith('91')) {
+    return digits.slice(2);
+  }
+  if (digits.length === 11 && digits.startsWith('0')) {
+    return digits.slice(1);
+  }
+  return digits;
+}
+
+export async function getCurrentUserIdToken(): Promise<string | null> {
+  if (!auth.currentUser) return null;
+  try {
+    return await auth.currentUser.getIdToken();
+  } catch {
+    return null;
+  }
+}
 
 const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
@@ -230,18 +248,20 @@ export interface FirestoreErrorInfo {
 export function handleFirestoreError(
   error: unknown,
   operationType: OperationType,
-  path: string | null
+  path: string | null,
+  authInstance: typeof auth = auth
 ): never {
+  const currentUser = authInstance.currentUser;
   const errInfo: FirestoreErrorInfo = {
     error: error instanceof Error ? error.message : String(error),
     authInfo: {
-      userId: auth.currentUser?.uid,
-      email: auth.currentUser?.email,
-      emailVerified: auth.currentUser?.emailVerified,
-      isAnonymous: auth.currentUser?.isAnonymous,
-      tenantId: auth.currentUser?.tenantId,
+      userId: currentUser?.uid,
+      email: currentUser?.email,
+      emailVerified: currentUser?.emailVerified,
+      isAnonymous: currentUser?.isAnonymous,
+      tenantId: currentUser?.tenantId,
       providerInfo:
-        auth.currentUser?.providerData?.map((provider) => ({
+        currentUser?.providerData?.map((provider) => ({
           providerId: provider.providerId,
           email: provider.email,
         })) || [],
@@ -259,22 +279,9 @@ export function isQuotaExceededError(error: unknown): boolean {
 }
 
 export function formatReadableError(error: unknown): string {
-  const code =
-    typeof error === 'object' && error !== null && 'code' in error
-      ? String((error as { code?: unknown }).code)
-      : '';
   const raw = error instanceof Error ? error.message : String(error);
   const lower = raw.toLowerCase();
 
-  if (code === 'storage/unauthorized' || lower.includes('storage/unauthorized')) {
-    return 'Upload blocked by Storage security rules. Sign in with the verified admin account and ensure Storage rules are deployed.';
-  }
-  if (code === 'storage/quota-exceeded' || lower.includes('storage/quota-exceeded')) {
-    return 'Firebase Storage quota exceeded. Please try again later or upgrade your storage plan.';
-  }
-  if (code === 'storage/canceled' || lower.includes('storage/canceled')) {
-    return 'File upload was cancelled.';
-  }
   if (lower.includes('appcheck') || lower.includes('app-check')) {
     return 'Security verification failed (App Check). Please refresh the page and try again.';
   }

@@ -43,3 +43,22 @@ export function isCourseGalleryItem(
   const title = (item.title || '').trim().toLowerCase();
   return COURSE_GALLERY_TITLES.has(title);
 }
+
+export function isAwardGalleryItem(
+  item: Pick<GalleryItem, 'category'>
+): boolean {
+  const category = (item.category || '').trim().toLowerCase();
+  return category === 'award' || category === 'awards';
+}
+
+export function isStudentCertificatePhoto(
+  item: Pick<GalleryItem, 'src'>
+): boolean {
+  let decoded = (item.src || '').trim().toLowerCase();
+  try {
+    decoded = decodeURIComponent(decoded);
+  } catch {
+    // keep raw lowercase src
+  }
+  return /\/images\/student feedback [1-4]\.png$/.test(decoded);
+}

@@ -62,8 +62,8 @@
   --color-light-ink: #1F2A44;
   --color-light-muted: #4D5C78;
 
-  --font-heading: "Poppins", system-ui, sans-serif;
-  --font-body: "Nunito", system-ui, sans-serif;
+  --font-heading: "Roboto", system-ui, sans-serif;
+  --font-body: "Roboto", system-ui, sans-serif;
 }
 
 :root {
@@ -85,6 +85,7 @@
   }
 
   body {
+    font-weight: 400;
     font-size: 1rem;
     line-height: 1.6;
     background-color: var(--color-background);
@@ -95,8 +96,11 @@
   h1,
   h2,
   h3,
-  h4 {
+  h4,
+  h5,
+  h6 {
     font-family: var(--font-heading);
+    font-weight: 700;
     color: var(--color-primary);
     text-wrap: balance;
   }

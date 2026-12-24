@@ -83,8 +83,8 @@ export const SITE_INFO = {
   heroImageAlt: 'Topper Shiksha students engaged in hands-on skill learning',
   certificateImage: '/images/cert.png',
   certificateImageAlt: 'Sample Topper Shiksha course completion certificate',
-  summerCampImage: '/images/feature.png',
-  summerCampImageAlt: 'Topper Shiksha Summer Camp workshop overview',
+  summerCampImage: '/assets/aistudio/summer-camp_9866e2b8.png',
+  summerCampImageAlt: 'Summer Camp – Build, Code, Play: Robotics for Kids',
 };
 
 export const CLASS_OPTIONS = [
