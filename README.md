@@ -6,7 +6,7 @@
 
 This contains everything you need to run your app locally.
 
-View your app in AI Studio: https://ai.studio/apps/aa076dd5-c093-44e5-ab3f-15b0c230a3e1
+View your app in AI Studio:https://topper-shiksha.ai.studio/
 
 ## Run Locally
 
