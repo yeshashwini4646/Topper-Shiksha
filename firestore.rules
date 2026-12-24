@@ -120,9 +120,9 @@ service cloud.firestore {
         && isValidArraySizeAndFirst(data.classes, 12, 'number')
         && isBoundedString(data.sessionsLabel, 1, 50)
         && data.sessionCount is number && data.sessionCount >= 1 && data.sessionCount <= 200
-        && isBoundedString(data.durationLabel, 1, 60)
+        && isBoundedString(data.durationLabel, 0, 60)
         && isBoundedString(data.modeLabel, 1, 60)
-        && isBoundedString(data.feeLabel, 1, 60)
+        && isBoundedString(data.feeLabel, 0, 60)
         && isBoundedString(data.feeNote, 0, 300)
         && isBoundedString(data.outcomeSummary, 2, 400)
         && isBoundedString(data.highlightLine, 0, 200)
@@ -148,7 +148,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'title', 'caption', 'category', 'type', 'src', 'storagePath',
-          'alt', 'order', 'createdAt', 'updatedAt'
+          'alt', 'showOnHome', 'order', 'createdAt', 'updatedAt'
         ])
         && isBoundedString(data.title, 1, 120)
         && isBoundedString(data.caption, 0, 400)
@@ -157,6 +157,7 @@ service cloud.firestore {
         && isSafeImageUrl(data.src, 1000)
         && isOptionalString(data, 'storagePath', 300)
         && isBoundedString(data.alt, 0, 250)
+        && (!('showOnHome' in data) || data.showOnHome is bool)
         && data.order is number && data.order >= 0 && data.order <= 10000
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -211,7 +212,7 @@ service cloud.firestore {
         && isBoundedString(data.preferredBatchTime, 2, 120)
         && isBoundedString(data.message, 0, 1000)
         && data.consent is bool
-        && (!('enquiryType' in data) || data.enquiryType in ['General', 'Free trial'])
+        && (!('enquiryType' in data) || data.enquiryType in ['General', 'Demo', 'Free trial'])
         && data.status in ['New', 'Contacted', 'Enrolled', 'Closed']
         && isBoundedString(data.notes, 0, 2000)
         && isOptionalString(data, 'registrationId', 128)
@@ -364,6 +365,59 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidTrainerRegistration(data) {
+      return data.keys().hasAll([
+          'fullName', 'phone', 'email', 'city', 'qualification',
+          'experienceYears', 'subjects', 'gradesPreferred', 'availability',
+          'resumeUrl', 'message', 'consent', 'status', 'notes',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'fullName', 'phone', 'email', 'city', 'qualification',
+          'experienceYears', 'subjects', 'gradesPreferred', 'availability',
+          'resumeUrl', 'message', 'consent', 'status', 'notes',
+          'createdAt', 'updatedAt'
+        ])
+        && isBoundedString(data.fullName, 2, 100)
+        && isBoundedString(data.phone, 10, 10)
+        && data.phone.matches('^[6-9][0-9]{9}$')
+        && isBoundedString(data.email, 5, 160)
+        && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && isBoundedString(data.city, 2, 100)
+        && isBoundedString(data.qualification, 2, 120)
+        && data.experienceYears is number
+        && data.experienceYears >= 0
+        && data.experienceYears <= 50
+        && data.subjects is list
+        && data.subjects.size() >= 1
+        && data.subjects.size() <= 35
+        && data.subjects[0] is string
+        && data.subjects[0].size() >= 1
+        && data.subjects[0].size() <= 120
+        && data.gradesPreferred is list
+        && data.gradesPreferred.size() >= 1
+        && data.gradesPreferred.size() <= 3
+        && data.gradesPreferred[0] is string
+        && data.gradesPreferred.hasOnly(['Grade 1 & 2', 'Grade 3–5', 'Grade 6–9'])
+        && data.availability in [
+          'Weekdays',
+          'Weekends',
+          'Both Weekdays & Weekends',
+          'Full-time',
+          'Part-time / Hourly'
+        ]
+        && data.resumeUrl is string
+        && data.resumeUrl.size() >= 12
+        && data.resumeUrl.size() <= 500
+        && data.resumeUrl.matches('^https://[^\\s]+\\.[^\\s]+$')
+        && isBoundedString(data.message, 0, 1000)
+        && data.consent is bool
+        && data.status in ['New', 'Contacted', 'Selected', 'Rejected']
+        && isBoundedString(data.notes, 0, 2000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // -------------------------------------------------------------------------
     // /courses/{courseId}
     // Public: read visible courses only (hidden == false)
@@ -419,7 +473,7 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'title', 'caption', 'category', 'type', 'src', 'storagePath',
-          'alt', 'order', 'updatedAt'
+          'alt', 'showOnHome', 'order', 'updatedAt'
         ]);
 
       allow delete: if isAdmin() && isValidId(itemId);
@@ -636,6 +690,35 @@ service cloud.firestore {
         ]);
 
       allow delete: if isAdmin() && isValidId(reviewVideoId);
+    }
+
+    // -------------------------------------------------------------------------
+    // /trainerRegistrations/{registrationId}
+    // Public: create ONLY (strictly validated; never read, update, or delete)
+    // Admin: read, update (status/notes), delete
+    // -------------------------------------------------------------------------
+    match /trainerRegistrations/{registrationId} {
+      allow get: if isValidId(registrationId) && isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isValidId(registrationId)
+        && isValidTrainerRegistration(incoming())
+        && incoming().consent == true
+        && incoming().status == 'New'
+        && incoming().notes == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(registrationId)
+        && isValidTrainerRegistration(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'notes', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(registrationId);
     }
   }
 }

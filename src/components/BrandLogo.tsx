@@ -28,10 +28,10 @@ export function BrandLogo({ variant = 'light', size = 'sm' }: BrandLogoProps) {
   }
 
   return (
-    <span className="inline-flex items-center gap-2.5 sm:gap-3 whitespace-nowrap shrink-0">
+    <span className="inline-flex items-center gap-1.5 min-[375px]:gap-2.5 sm:gap-3 whitespace-nowrap shrink-0">
       <span
         className={`relative inline-flex items-center justify-center rounded-full overflow-hidden bg-white border-2 border-[#FFC93C] shadow-soft shrink-0 ${
-          size === 'lg' ? 'h-24 w-24 sm:h-28 sm:w-28' : 'h-10 w-10 sm:h-11 sm:w-11'
+          size === 'lg' ? 'h-24 w-24 sm:h-28 sm:w-28' : 'h-8 w-8 min-[375px]:h-10 min-[375px]:w-10 sm:h-11 sm:w-11'
         }`}
       >
         <img
@@ -44,7 +44,7 @@ export function BrandLogo({ variant = 'light', size = 'sm' }: BrandLogoProps) {
       </span>
       {size !== 'lg' && (
         <span
-          className={`font-[var(--font-heading)] text-base sm:text-lg lg:text-xl font-bold tracking-wide uppercase leading-none ${
+          className={`font-[var(--font-heading)] text-[12.5px] min-[375px]:text-base sm:text-lg lg:text-xl font-bold tracking-tight min-[375px]:tracking-wide uppercase leading-none ${
             variant === 'light' ? 'text-primary' : 'text-white'
           }`}
         >

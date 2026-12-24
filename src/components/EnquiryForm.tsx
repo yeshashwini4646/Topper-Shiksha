@@ -20,7 +20,16 @@ import {
   isQuotaExceededError,
   normalizeIndianPhone,
 } from '../lib/firebase';
-import { getAgeGroupLabel } from '../utils/courseMeta';
+import {
+  COURSE_MODE_DISPLAY,
+  COURSE_SESSIONS_LABEL,
+  formatCourseTitleWithBadge,
+  getAgeGroupLabel,
+  getBadgeClassName,
+  getCourseBadges,
+  getCourseGradeGroup,
+  GRADE_GROUPS,
+} from '../utils/courseMeta';
 
 interface EnquiryFormProps {
   preselectedCourseSlug?: string;
@@ -92,7 +101,7 @@ export function EnquiryForm({
   submitLabel = 'Submit enquiry',
   onSuccess,
 }: EnquiryFormProps) {
-  const isFreeTrial = enquiryType === 'Free trial';
+  const isDemo = enquiryType === 'Demo' || enquiryType === 'Free trial';
   const { courses } = usePublicData();
   const [step, setStep] = useState<1 | 2>(1);
   const [form, setForm] = useState<FormState>({
@@ -253,7 +262,7 @@ export function EnquiryForm({
         preferredBatchTime: form.preferredBatchTime,
         message: form.message.trim(),
         consent: form.consent,
-        enquiryType,
+        enquiryType: isDemo ? 'Demo' : 'General',
       });
       setSubmitted(true);
       onSuccess?.();
@@ -275,14 +284,15 @@ export function EnquiryForm({
   const selectedCourseAge = selectedCourse
     ? getAgeGroupLabel(selectedCourse.classes, selectedCourse.classRange)
     : '';
+  const selectedCourseBadges = selectedCourse ? getCourseBadges(selectedCourse) : [];
 
   if (submitted) {
     const kitNote = cleanKitName && courseTitle !== cleanKitName ? ` (Kit: ${cleanKitName})` : '';
-    const waText = isFreeTrial
-      ? `Hello Topper Shiksha, I just booked a free trial class for ${form.childName.trim()} (Class ${
+    const waText = isDemo
+      ? `Hello Topper Shiksha, I just booked a Demo class for ${form.childName.trim()} (Grade ${
           form.childClass
         }) for ${courseTitle}${kitNote}${selectedCourseAge ? ` (${selectedCourseAge})` : ''}. Preferred batch: ${form.preferredBatchTime}. Parent: ${form.parentName.trim()}.`
-      : `Hello Topper Shiksha, I just submitted an enquiry for ${form.childName.trim()} (Class ${
+      : `Hello Topper Shiksha, I just submitted an enquiry for ${form.childName.trim()} (Grade ${
           form.childClass
         }) for ${courseTitle}${kitNote}${selectedCourseAge ? ` (${selectedCourseAge})` : ''}. Preferred batch: ${form.preferredBatchTime}. Parent: ${form.parentName.trim()}.`;
 
@@ -295,18 +305,18 @@ export function EnquiryForm({
         <div className="flex items-start gap-4">
           <CheckCircle2 className="h-8 w-8 text-success-dark shrink-0 mt-0.5" aria-hidden="true" />
           <div>
-            {isFreeTrial && (
+            {isDemo && (
               <p className="inline-flex items-center gap-1.5 mb-2 px-2.5 py-1 rounded-lg bg-accent-tint border border-accent-border text-accent-text text-xs font-bold">
                 <CalendarCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Free trial</span>
+                <span>Demo</span>
               </p>
             )}
             <h3 className="text-2xl font-bold text-primary leading-tight">
-              {isFreeTrial ? 'Free trial request received!' : 'Enquiry received — thank you!'}
+              {isDemo ? 'Demo request received!' : 'Enquiry received — thank you!'}
             </h3>
             <p className="mt-2 text-base text-ink-muted leading-relaxed">
-              {isFreeTrial ? 'We have reserved your free trial request for ' : 'We have noted the request for '}
-              <strong className="text-ink">{form.childName.trim()}</strong> (Class{' '}
+              {isDemo ? 'We have reserved your Demo request for ' : 'We have noted the request for '}
+              <strong className="text-ink">{form.childName.trim()}</strong> (Grade{' '}
               <strong className="text-ink">{form.childClass}</strong>) for{' '}
               <strong className="text-ink">{courseTitle}</strong>. Our team will confirm your slot shortly.
             </p>
@@ -390,10 +400,10 @@ export function EnquiryForm({
       noValidate
       className="rounded-2xl bg-surface border border-rule p-6 sm:p-8 shadow-soft"
     >
-      {isFreeTrial && (
+      {isDemo && (
         <p className="inline-flex items-center gap-1.5 mb-3 px-3 py-1 rounded-lg bg-accent-tint border border-accent-border text-accent-text text-xs font-bold">
           <CalendarCheck className="h-3.5 w-3.5 text-accent-text" aria-hidden="true" />
-          <span>Free trial booking</span>
+          <span>Demo booking</span>
         </p>
       )}
       {heading && (
@@ -496,7 +506,7 @@ export function EnquiryForm({
               htmlFor="enquiry-class"
               className="block text-sm font-semibold text-ink mb-2"
             >
-              Child’s class <span className="text-error">*</span>
+              Child’s grade <span className="text-error">*</span>
             </label>
             <select
               id="enquiry-class"
@@ -511,7 +521,7 @@ export function EnquiryForm({
                 errors.childClass ? 'border-error' : 'border-rule focus:border-primary'
               }`}
             >
-              <option value="">Select class</option>
+              <option value="">Select grade</option>
               {CLASS_OPTIONS.map((cls) => (
                 <option key={cls.value} value={String(cls.value)}>
                   {cls.label}
@@ -579,11 +589,26 @@ export function EnquiryForm({
                   Robotics Kit{form.kitName.trim() ? `: ${form.kitName.trim()}` : ''}
                 </option>
               )}
-              {courses.map((course) => (
-                <option key={course.slug} value={course.slug}>
-                  {course.title} ({course.classRange})
-                </option>
-              ))}
+              {GRADE_GROUPS.map((group) => {
+                const groupCourses = courses.filter((c) => getCourseGradeGroup(c) === group.id);
+                if (groupCourses.length === 0) return null;
+                return (
+                  <optgroup key={group.id} label={group.label}>
+                    {groupCourses.map((course) => (
+                      <option key={course.slug} value={course.slug}>
+                        {formatCourseTitleWithBadge(course)}
+                      </option>
+                    ))}
+                  </optgroup>
+                );
+              })}
+              {courses
+                .filter((c) => !getCourseGradeGroup(c))
+                .map((course) => (
+                  <option key={course.slug} value={course.slug}>
+                    {formatCourseTitleWithBadge(course)} ({course.classRange})
+                  </option>
+                ))}
               <option value="summer-camp">Summer Camp (All tracks)</option>
             </select>
             {errors.courseSlug && (
@@ -594,13 +619,22 @@ export function EnquiryForm({
             )}
             {selectedCourse && (
               <div className="mt-3 rounded-lg bg-tint border border-rule px-4 py-3 text-sm">
-                <p className="font-semibold text-ink tabular-nums">
-                  {selectedCourse.classRange}
-                  {selectedCourseAge ? ` · ${selectedCourseAge}` : ''}
-                  {` · ${selectedCourse.sessionsLabel}`}
-                </p>
-                <p className="mt-1 text-ink-muted leading-snug">
-                  {selectedCourse.outcomeSummary}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <p className="font-semibold text-ink tabular-nums">
+                    {selectedCourse.classRange}
+                    {selectedCourseAge ? ` · ${selectedCourseAge}` : ''}
+                  </p>
+                  {selectedCourseBadges.map((badge) => (
+                    <span
+                      key={badge}
+                      className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[10px] font-bold uppercase tracking-wide ${getBadgeClassName(badge)}`}
+                    >
+                      {badge}
+                    </span>
+                  ))}
+                </div>
+                <p className="mt-1 text-ink-muted leading-snug tabular-nums">
+                  {COURSE_SESSIONS_LABEL} · {COURSE_MODE_DISPLAY}
                 </p>
               </div>
             )}
@@ -624,7 +658,7 @@ export function EnquiryForm({
             <p className="text-ink">
               <strong className="font-bold">{form.childName.trim()}</strong>
               <span aria-hidden="true" className="mx-2 text-ink-muted">·</span>
-              <span>Class {form.childClass}</span>
+              <span>Grade {form.childClass}</span>
               <span aria-hidden="true" className="mx-2 text-ink-muted">·</span>
               <span className="font-semibold text-primary">{courseTitle}</span>
             </p>

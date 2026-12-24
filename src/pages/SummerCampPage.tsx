@@ -13,7 +13,7 @@ export function SummerCampPage({ onNavigate, onEnrol }: SummerCampPageProps) {
   usePageSeo({
     title: 'Summer Camp Workshops – Topper Shiksha',
     description:
-      'Holiday skill workshops for Classes 3 to 11 combining solar science builds, robotics sprints, Vedic maths games, and digital design.',
+      'Holiday skill workshops for Grade 1 to Grade 9 combining solar science builds, robotics sprints, Vedic maths games, and digital design.',
   });
 
   return (

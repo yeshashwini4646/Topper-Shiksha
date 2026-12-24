@@ -16,17 +16,19 @@ type NavKey =
   | 'why-us'
   | 'reviews'
   | 'gallery'
-  | 'schools';
+  | 'schools'
+  | 'trainers';
 
 const NAV_ITEMS: { key: NavKey; label: string; path: string; hash?: string }[] = [
   { key: 'home', label: 'Home', path: '/' },
-  { key: 'enroll', label: 'Enroll', path: '/enroll' },
   { key: 'classes', label: 'Classes', path: '/', hash: 'classes' },
   { key: 'courses', label: 'Courses', path: '/', hash: 'courses' },
+  { key: 'enroll', label: 'Enroll', path: '/enroll' },
   { key: 'why-us', label: 'Why us', path: '/', hash: 'why-us' },
   { key: 'reviews', label: 'Reviews', path: '/', hash: 'reviews' },
   { key: 'gallery', label: 'Gallery', path: '/', hash: 'gallery' },
   { key: 'schools', label: 'For Schools', path: '/school-registration' },
+  { key: 'trainers', label: 'For Trainers', path: '/trainer-registration' },
 ];
 
 const HOME_SECTION_IDS: { id: string; key: NavKey }[] = [
@@ -68,6 +70,8 @@ export function Header({ currentPath, onNavigate, onBookTrial }: HeaderProps) {
       ? 'enroll'
       : currentPath === '/school-registration' || currentPath === '/school-registration/'
       ? 'schools'
+      : currentPath === '/trainer-registration' || currentPath === '/trainer-registration/'
+      ? 'trainers'
       : currentPath.startsWith('/courses')
       ? 'courses'
       : currentPath === '/'
@@ -103,7 +107,7 @@ export function Header({ currentPath, onNavigate, onBookTrial }: HeaderProps) {
 
   return (
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md text-ink border-b border-rule shadow-[0_2px_12px_rgba(29,95,209,0.06)]">
-      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 h-16 lg:h-[72px] flex items-center justify-between gap-2.5 lg:gap-4">
+      <div className="max-w-[1280px] mx-auto px-2.5 min-[375px]:px-4 sm:px-6 lg:px-8 h-16 lg:h-[72px] flex items-center justify-between gap-1.5 min-[375px]:gap-2.5 lg:gap-4">
         {/* Dark-text logo anchored left on light header */}
         <div className="flex items-center justify-start shrink-0">
           <a
@@ -118,7 +122,7 @@ export function Header({ currentPath, onNavigate, onBookTrial }: HeaderProps) {
 
         {/* Centred bold links */}
         <nav
-          className="hidden lg:flex items-center justify-center gap-3 xl:gap-5"
+          className="hidden lg:flex items-center justify-center gap-2 xl:gap-4"
           aria-label="Primary navigation"
         >
           {NAV_ITEMS.map((item) => {
@@ -129,7 +133,7 @@ export function Header({ currentPath, onNavigate, onBookTrial }: HeaderProps) {
                 href={item.hash ? `/#${item.hash}` : item.path}
                 onClick={(e) => handleLinkClick(e, item.key, item.path, item.hash)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`text-[13px] xl:text-[15px] font-bold whitespace-nowrap shrink-0 py-2 border-b-2 transition-colors duration-150 focus-visible:outline-primary ${
+                className={`text-[12px] xl:text-[14px] font-bold whitespace-nowrap shrink-0 py-2 border-b-2 transition-colors duration-150 focus-visible:outline-primary ${
                   isActive
                     ? 'text-primary border-primary'
                     : 'text-ink border-transparent hover:text-primary hover:border-rule'
@@ -141,12 +145,12 @@ export function Header({ currentPath, onNavigate, onBookTrial }: HeaderProps) {
           })}
         </nav>
 
-        {/* Right CTAs on desktop/tablet + compact Free trial button & Hamburger toggle on mobile */}
-        <div className="flex items-center justify-end gap-2 shrink-0">
+        {/* Right CTAs on desktop/tablet + compact Book a Demo button & Hamburger toggle on mobile */}
+        <div className="flex items-center justify-end gap-1 min-[375px]:gap-2 shrink-0">
           <button
             type="button"
             onClick={handleRegisterClick}
-            className="hidden sm:inline-flex btn-secondary min-h-[40px] lg:min-h-[42px] px-4 lg:px-5 text-xs shrink-0"
+            className="hidden sm:inline-flex btn-secondary min-h-[40px] lg:min-h-[42px] px-3 xl:px-5 text-xs shrink-0"
           >
             Register
           </button>
@@ -154,29 +158,28 @@ export function Header({ currentPath, onNavigate, onBookTrial }: HeaderProps) {
           <button
             type="button"
             onClick={handleTrialClick}
-            className="hidden lg:inline-flex btn-primary min-h-[42px] px-5 text-xs xl:text-[13px] shrink-0"
+            className="hidden lg:inline-flex btn-primary min-h-[42px] px-3.5 xl:px-5 text-xs xl:text-[13px] shrink-0"
           >
-            Book a free trial
+            Book a Demo
           </button>
 
           <button
             type="button"
             onClick={handleTrialClick}
-            className="lg:hidden btn-primary min-h-[38px] px-3.5 text-[11px] sm:text-xs shrink-0"
+            className="lg:hidden btn-primary min-h-[36px] min-[375px]:min-h-[38px] px-2 min-[375px]:px-3 text-[9.5px] min-[375px]:text-[11px] sm:text-xs tracking-normal sm:tracking-[0.02em] whitespace-nowrap shrink-0"
           >
-            <span className="sm:hidden">Free trial</span>
-            <span className="hidden sm:inline">Book a free trial</span>
+            Book a Demo
           </button>
 
           <button
             type="button"
             onClick={() => setMenuOpen((prev) => !prev)}
-            className="lg:hidden inline-flex items-center justify-center h-11 w-11 rounded-lg text-ink hover:bg-tint border border-transparent hover:border-rule active:scale-[0.96] transition-all duration-150 focus-visible:outline-primary"
+            className="lg:hidden inline-flex items-center justify-center h-10 w-10 min-[375px]:h-11 min-[375px]:w-11 rounded-lg text-ink hover:bg-tint border border-transparent hover:border-rule active:scale-[0.96] transition-all duration-150 focus-visible:outline-primary"
             aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={menuOpen}
             aria-controls="mobile-nav-drawer"
           >
-            {menuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+            {menuOpen ? <X className="h-5 w-5 min-[375px]:h-6 min-[375px]:w-6" /> : <Menu className="h-5 w-5 min-[375px]:h-6 min-[375px]:w-6" />}
           </button>
         </div>
       </div>
@@ -220,7 +223,7 @@ export function Header({ currentPath, onNavigate, onBookTrial }: HeaderProps) {
                 onClick={handleTrialClick}
                 className="btn-primary w-full min-h-[48px] text-base"
               >
-                Book a free trial
+                Book a Demo
               </button>
             </div>
           </div>

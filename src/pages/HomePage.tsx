@@ -23,11 +23,10 @@ import {
   CLASS_OPTIONS,
   HOME_FAQS,
   HOW_IT_WORKS_STEPS,
-  INTEREST_OPTIONS,
   SITE_INFO,
   TRUST_STATS,
 } from '../data/siteData';
-import type { EnquiryType, GalleryItem, ReviewItem } from '../types';
+import type { CourseItem, EnquiryType, GalleryItem, ReviewItem } from '../types';
 import { usePublicData } from '../contexts/PublicDataContext';
 import { AssetSlot } from '../components/AssetSlot';
 import { HeroVideo } from '../components/HeroVideo';
@@ -44,37 +43,42 @@ import { RoboticsKitsSection } from '../components/RoboticsKitsSection';
 import { GoogleRatingSection } from '../components/GoogleRatingSection';
 import { HomePromoSection } from '../components/HomePromoSection';
 import { ReviewVideosRow } from '../components/ReviewVideosRow';
-import { getAgeGroupLabel } from '../utils/courseMeta';
+import {
+  COURSE_MODE_DISPLAY,
+  COURSE_SESSIONS_LABEL,
+  getAgeGroupLabel,
+  getBadgeClassName,
+  getCourseBadges,
+  getCourseGradeGroup,
+  GRADE_GROUPS,
+} from '../utils/courseMeta';
 import {
   isAwardGalleryItem,
-  isCourseGalleryItem,
+  isShownOnHome,
   isStudentCertificatePhoto,
 } from '../utils/galleryFilter';
 import { usePageSeo } from '../utils/seo';
 
 interface HomePageProps {
   onNavigate: (path: string, hash?: string) => void;
-  onEnrol: (courseSlug?: string, childClass?: string, type?: 'free-trial') => void;
+  onEnrol: (courseSlug?: string, childClass?: string, type?: 'demo' | 'free-trial') => void;
   onBookTrial: (courseSlug?: string) => void;
+  onBookDemo: (course: CourseItem, defaultGrade?: string) => void;
   onEnquireKit: (kitName: string) => void;
 }
 
 const STEP_ICONS = [Compass, CalendarCheck, PlayCircle, Award];
 
 const CLASS_TABS: Array<{ id: string; label: string; classes: number[] }> = [
-  { id: 'all', label: 'All Classes', classes: [] },
-  { id: '3-5', label: 'Classes 3–5', classes: [3, 4, 5] },
-  { id: '6-8', label: 'Classes 6–8', classes: [6, 7, 8] },
-  { id: '9-10', label: 'Classes 9–10', classes: [9, 10] },
-  { id: '11-12', label: 'Classes 11–12', classes: [11, 12] },
+  { id: 'all', label: 'All Grades', classes: [] },
+  ...GRADE_GROUPS.map((group) => ({
+    id: group.id,
+    label: group.label,
+    classes: group.classes,
+  })),
 ];
 
-const CLASS_GROUPS: Array<{ id: string; label: string; classes: number[]; defaultClass: string }> = [
-  { id: '3-5', label: 'Classes 3–5', classes: [3, 4, 5], defaultClass: '3' },
-  { id: '6-8', label: 'Classes 6–8', classes: [6, 7, 8], defaultClass: '6' },
-  { id: '9-10', label: 'Classes 9–10', classes: [9, 10], defaultClass: '9' },
-  { id: '11-12', label: 'Classes 11–12', classes: [11, 12], defaultClass: '11' },
-];
+const CLASS_GROUPS = GRADE_GROUPS;
 
 const FEATURED_STUDENT_REVIEW: ReviewItem = {
   id: 'featured-presidency-painting-cca',
@@ -96,7 +100,7 @@ function isPlaceholderReview(item: ReviewItem): boolean {
   return quote.includes('[placeholder') || author.includes('(placeholder)');
 }
 
-export function HomePage({ onNavigate, onEnrol, onBookTrial, onEnquireKit }: HomePageProps) {
+export function HomePage({ onNavigate, onEnrol, onBookTrial, onBookDemo, onEnquireKit }: HomePageProps) {
   usePageSeo({
     title: 'Topper Shiksha – Empowering Young Minds',
     description:
@@ -107,7 +111,7 @@ export function HomePage({ onNavigate, onEnrol, onBookTrial, onEnquireKit }: Hom
   const [selectedClass, setSelectedClass] = useState<string>('');
   const [selectedInterest, setSelectedInterest] = useState<string>('');
   const [activeClassTab, setActiveClassTab] = useState<string>('all');
-  const [activeClassGroupId, setActiveClassGroupId] = useState<string>('3-5');
+  const [activeClassGroupId, setActiveClassGroupId] = useState<string>('grade-1-2');
   const [reviewIndex, setReviewIndex] = useState<number>(0);
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
   const [finalFormType, setFinalFormType] = useState<EnquiryType>('General');
@@ -123,8 +127,14 @@ export function HomePage({ onNavigate, onEnrol, onBookTrial, onEnquireKit }: Hom
     const clsNum = selectedClass ? Number(selectedClass) : null;
     return courses.filter((course) => {
       const classOk = clsNum ? course.classes.includes(clsNum) : true;
-      const interestOk = selectedInterest ? course.interest === selectedInterest : true;
-      return classOk && interestOk;
+      const badgeOk =
+        !selectedInterest ||
+        (selectedInterest === 'Kit'
+          ? getCourseBadges(course).some((b) => b.toLowerCase().includes('kit'))
+          : selectedInterest === 'Lab'
+          ? getCourseBadges(course).some((b) => b.toLowerCase().includes('lab'))
+          : getCourseGradeGroup(course) === selectedInterest);
+      return classOk && badgeOk;
     });
   }, [courses, hasPickerInput, selectedClass, selectedInterest]);
 
@@ -134,16 +144,14 @@ export function HomePage({ onNavigate, onEnrol, onBookTrial, onEnquireKit }: Hom
     if (activeTabObj.id === 'all' || activeTabObj.classes.length === 0) {
       return courses;
     }
-    return courses.filter((course) =>
-      course.classes.some((cls) => activeTabObj.classes.includes(cls))
-    );
+    return courses.filter((course) => getCourseGradeGroup(course) === activeTabObj.id);
   }, [courses, activeTabObj]);
 
   const visibleGallery = useMemo(
     () =>
       gallery.filter(
         (item) =>
-          !isCourseGalleryItem(item) &&
+          isShownOnHome(item) &&
           !isAwardGalleryItem(item) &&
           !isStudentCertificatePhoto(item)
       ),
@@ -173,7 +181,7 @@ export function HomePage({ onNavigate, onEnrol, onBookTrial, onEnquireKit }: Hom
 
     const seen = new Set<string>(defaultAwards.map((item) => normalizeSrc(item.src)));
     const adminAwards = gallery.filter((item) => {
-      if (!isAwardGalleryItem(item)) return false;
+      if (!isAwardGalleryItem(item) || !isShownOnHome(item)) return false;
       const key = normalizeSrc(item.src);
       if (!key || seen.has(key)) return false;
       seen.add(key);
@@ -254,11 +262,7 @@ export function HomePage({ onNavigate, onEnrol, onBookTrial, onEnquireKit }: Hom
         <div className="relative max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-12 sm:pt-16 sm:pb-14 lg:pt-20 lg:pb-16">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 items-center">
             <div className="lg:col-span-6 flex flex-col">
-              <p className="text-sm sm:text-base font-bold text-accent-text tracking-wide">
-                Skill Training Institute · Classes 3 to 12 · Ages 8–18 yrs
-              </p>
-
-              <h1 className="mt-3 text-[clamp(2.75rem,6vw,4.5rem)] font-bold leading-[1.06] tracking-tight text-primary">
+              <h1 className="text-[clamp(2.75rem,6vw,4.5rem)] font-bold leading-[1.06] tracking-tight text-primary">
                 Empowering Young{' '}
                 <span className="relative inline-block text-primary">
                   <span className="relative z-10">Minds</span>
@@ -287,15 +291,20 @@ export function HomePage({ onNavigate, onEnrol, onBookTrial, onEnquireKit }: Hom
               {/* Hero CTAs kept on ONE line across 320px mobile, tablet, and desktop */}
               <div className="mt-8 flex flex-nowrap items-stretch gap-1.5 min-[375px]:gap-2 sm:gap-3 lg:gap-2">
                 <a
-                  href="/enroll?type=free-trial"
+                  href="/#classes"
                   onClick={(e) => {
                     e.preventDefault();
-                    onBookTrial();
+                    const el = document.getElementById('classes');
+                    if (el) {
+                      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    } else {
+                      onNavigate('/', 'classes');
+                    }
                   }}
                   className="btn-primary flex-1 sm:flex-none lg:flex-1 xl:flex-none min-w-0 min-h-[44px] sm:min-h-[48px] xl:min-h-[50px] px-2 min-[375px]:px-2.5 sm:px-4 lg:px-2.5 xl:px-3 py-2 gap-1.5 whitespace-normal sm:whitespace-nowrap text-center leading-tight text-[10px] min-[375px]:text-[11px] sm:text-xs lg:text-[10px] xl:text-[11.5px] tracking-normal sm:tracking-[0.03em] lg:tracking-[0.01em] xl:tracking-[0.02em] no-underline"
                 >
-                  <CalendarCheck className="hidden sm:block lg:hidden xl:block h-3.5 w-3.5 xl:h-4 xl:w-4 shrink-0" aria-hidden="true" />
-                  <span>Book a Free Trial</span>
+                  <Users className="hidden sm:block lg:hidden xl:block h-3.5 w-3.5 xl:h-4 xl:w-4 shrink-0" aria-hidden="true" />
+                  <span>Online Classes</span>
                 </a>
 
                 <a
@@ -370,7 +379,7 @@ export function HomePage({ onNavigate, onEnrol, onBookTrial, onEnquireKit }: Hom
                   Quick course finder
                 </h2>
                 <p className="mt-1 text-sm text-ink-muted">
-                  Filter by class and interest
+                  Filter by grade and format
                 </p>
               </div>
 
@@ -379,7 +388,7 @@ export function HomePage({ onNavigate, onEnrol, onBookTrial, onEnquireKit }: Hom
                   htmlFor="hero-class-picker"
                   className="block text-sm font-semibold text-ink mb-1.5"
                 >
-                  Child’s class
+                  Child’s grade
                 </label>
                 <select
                   id="hero-class-picker"
@@ -387,7 +396,7 @@ export function HomePage({ onNavigate, onEnrol, onBookTrial, onEnquireKit }: Hom
                   onChange={(e) => setSelectedClass(e.target.value)}
                   className="w-full min-h-[48px] px-4 rounded-lg border border-rule bg-background text-ink text-base font-medium"
                 >
-                  <option value="">Any class (3–12)</option>
+                  <option value="">Any grade (1–9)</option>
                   {CLASS_OPTIONS.map((cls) => (
                     <option key={cls.value} value={String(cls.value)}>
                       {cls.label}
@@ -401,7 +410,7 @@ export function HomePage({ onNavigate, onEnrol, onBookTrial, onEnquireKit }: Hom
                   htmlFor="hero-interest-picker"
                   className="block text-sm font-semibold text-ink mb-1.5"
                 >
-                  Interest area
+                  Grade group / badge
                 </label>
                 <select
                   id="hero-interest-picker"
@@ -409,12 +418,14 @@ export function HomePage({ onNavigate, onEnrol, onBookTrial, onEnquireKit }: Hom
                   onChange={(e) => setSelectedInterest(e.target.value)}
                   className="w-full min-h-[48px] px-4 rounded-lg border border-rule bg-background text-ink text-base font-medium"
                 >
-                  <option value="">Any interest</option>
-                  {INTEREST_OPTIONS.map((interest) => (
-                    <option key={interest} value={interest}>
-                      {interest}
+                  <option value="">All grades &amp; formats</option>
+                  {GRADE_GROUPS.map((group) => (
+                    <option key={group.id} value={group.id}>
+                      {group.label}
                     </option>
                   ))}
+                  <option value="Kit">Includes Kit</option>
+                  <option value="Lab">Includes Lab</option>
                 </select>
               </div>
 
@@ -450,24 +461,35 @@ export function HomePage({ onNavigate, onEnrol, onBookTrial, onEnquireKit }: Hom
                       {matchingCourses.length} matching {matchingCourses.length === 1 ? 'course' : 'courses'} found
                     </p>
                     <ul className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      {matchingCourses.map((course) => (
-                        <li
-                          key={course.slug}
-                          className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 p-3.5 rounded-xl bg-tint border border-rule"
-                        >
-                          <div className="min-w-0">
-                            <p className="text-base font-bold text-ink truncate">
-                              {course.title}
-                            </p>
-                            <p className="text-sm text-ink-muted tabular-nums">
-                              {course.classRange}
-                              {getAgeGroupLabel(course.classes, course.classRange)
-                                ? ` · ${getAgeGroupLabel(course.classes, course.classRange)}`
-                                : ''}
-                              {' · '}
-                              {course.sessionsLabel}
-                            </p>
-                          </div>
+                      {matchingCourses.map((course) => {
+                        const badges = getCourseBadges(course);
+                        return (
+                          <li
+                            key={course.slug}
+                            className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 p-3.5 rounded-xl bg-tint border border-rule"
+                          >
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <p className="text-base font-bold text-ink">
+                                  {course.title}
+                                </p>
+                                {badges.map((badge) => (
+                                  <span
+                                    key={badge}
+                                    className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[10px] font-bold uppercase tracking-wide whitespace-nowrap ${getBadgeClassName(badge)}`}
+                                  >
+                                    {badge}
+                                  </span>
+                                ))}
+                              </div>
+                              <p className="text-sm text-ink-muted tabular-nums">
+                                {course.classRange}
+                                {getAgeGroupLabel(course.classes, course.classRange)
+                                  ? ` · ${getAgeGroupLabel(course.classes, course.classRange)}`
+                                  : ''}
+                                {` · ${COURSE_SESSIONS_LABEL} · ${COURSE_MODE_DISPLAY}`}
+                              </p>
+                            </div>
                           <div className="flex items-center gap-2 shrink-0">
                             <button
                               type="button"
@@ -484,8 +506,9 @@ export function HomePage({ onNavigate, onEnrol, onBookTrial, onEnquireKit }: Hom
                               Enquire
                             </button>
                           </div>
-                        </li>
-                      ))}
+                          </li>
+                        );
+                      })}
                     </ul>
                   </>
                 ) : (
@@ -512,38 +535,44 @@ export function HomePage({ onNavigate, onEnrol, onBookTrial, onEnquireKit }: Hom
         courses={courses}
         onNavigate={onNavigate}
         onBookTrialWithSelection={(courseSlug, childClass) =>
-          onEnrol(courseSlug, childClass, 'free-trial')
+          onEnrol(courseSlug, childClass, 'demo')
         }
       />
 
-      {/* CLASSES SECTION — Interactive tabs for Classes 3–5, 6–8, 9–10, and 11–12 */}
+      {/* CLASSES SECTION — Single merged section with interactive tabs for Grade 1–2, Grade 3–5, and Grade 6–9 */}
       <section id="classes" className="py-14 lg:py-20 bg-background text-ink border-t border-rule scroll-mt-20">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
             <div className="max-w-2xl">
-              <p className="text-sm font-bold text-accent-text uppercase tracking-wide">
+              <h2 className="text-3xl sm:text-4xl font-bold text-primary leading-tight">
                 Classes
-              </p>
-              <h2 className="mt-2 text-3xl sm:text-4xl font-bold text-primary leading-tight">
-                Courses by class group
               </h2>
+              <p className="mt-2 text-base sm:text-lg text-ink-muted leading-relaxed">
+                Online and offline classes for school students
+              </p>
             </div>
 
             <div
               role="tablist"
-              aria-label="Choose a class group"
+              aria-label="Choose a grade group"
               className="flex flex-wrap items-center gap-2"
             >
               {CLASS_GROUPS.map((group) => {
                 const isSelected = activeClassGroupId === group.id;
+                const tabLabel =
+                  group.id === 'grade-1-2'
+                    ? 'Grade 1–2'
+                    : group.id === 'grade-3-5'
+                    ? 'Grade 3–5'
+                    : 'Grade 6–9';
                 return (
                   <button
                     key={group.id}
                     type="button"
                     role="tab"
-                    id={`classes-tab-${group.id}`}
+                    id={`students-tab-${group.id}`}
                     aria-selected={isSelected}
-                    aria-controls={`classes-panel-${group.id}`}
+                    aria-controls={`students-panel-${group.id}`}
                     onClick={() => setActiveClassGroupId(group.id)}
                     className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-bold whitespace-nowrap border transition-all duration-150 cursor-pointer ${
                       isSelected
@@ -551,7 +580,7 @@ export function HomePage({ onNavigate, onEnrol, onBookTrial, onEnquireKit }: Hom
                         : 'bg-tint text-ink border-rule hover:border-primary hover:text-primary'
                     }`}
                   >
-                    {group.label}
+                    {tabLabel}
                   </button>
                 );
               })}
@@ -561,16 +590,16 @@ export function HomePage({ onNavigate, onEnrol, onBookTrial, onEnquireKit }: Hom
           {(() => {
             const activeGroup =
               CLASS_GROUPS.find((group) => group.id === activeClassGroupId) || CLASS_GROUPS[0];
-            const groupCourses = courses.filter((course) =>
-              course.classes.some((cls) => activeGroup.classes.includes(cls))
+            const groupCourses = courses.filter(
+              (course) => getCourseGradeGroup(course) === activeGroup.id
             );
 
             return (
               <div
                 key={activeGroup.id}
                 role="tabpanel"
-                id={`classes-panel-${activeGroup.id}`}
-                aria-labelledby={`classes-tab-${activeGroup.id}`}
+                id={`students-panel-${activeGroup.id}`}
+                aria-labelledby={`students-tab-${activeGroup.id}`}
                 className="mt-8 menu-open-anim"
               >
                 {loading ? (
@@ -580,8 +609,8 @@ export function HomePage({ onNavigate, onEnrol, onBookTrial, onEnquireKit }: Hom
                 ) : groupCourses.length > 0 ? (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8">
                     {groupCourses.map((course) => {
-                      const shortDescription = (course.outcomeSummary || course.overview || '').trim();
                       const ageLabel = getAgeGroupLabel(course.classes, course.classRange);
+                      const badges = getCourseBadges(course);
 
                       return (
                         <article
@@ -600,41 +629,51 @@ export function HomePage({ onNavigate, onEnrol, onBookTrial, onEnquireKit }: Hom
                           </button>
 
                           <div className="flex flex-1 flex-col p-6">
-                            <p className="text-sm font-bold text-accent-text tabular-nums">
-                              <span>{course.classRange}</span>
-                              {ageLabel && (
-                                <>
-                                  <span aria-hidden="true" className="mx-1.5 text-ink-muted">·</span>
-                                  <span className="text-ink-muted">{ageLabel}</span>
-                                </>
-                              )}
-                            </p>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <p className="text-sm font-bold text-accent-text tabular-nums">
+                                <span>{course.classRange}</span>
+                                {ageLabel && (
+                                  <>
+                                    <span aria-hidden="true" className="mx-1.5 text-ink-muted">·</span>
+                                    <span className="text-ink-muted">{ageLabel}</span>
+                                  </>
+                                )}
+                              </p>
+                              {badges.map((badge) => (
+                                <span
+                                  key={badge}
+                                  className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[10px] font-bold uppercase tracking-wide whitespace-nowrap ${getBadgeClassName(badge)}`}
+                                >
+                                  {badge}
+                                </span>
+                              ))}
+                            </div>
 
                             <h3 className="mt-2 text-2xl font-bold text-primary leading-snug">
                               {course.title}
                             </h3>
 
-                            {shortDescription && (
-                              <p className="mt-2 text-sm sm:text-[15px] text-ink-muted leading-relaxed line-clamp-2 flex-1">
-                                {shortDescription}
-                              </p>
-                            )}
+                            <div className="mt-2 space-y-1 text-sm text-ink-muted leading-relaxed flex-1 tabular-nums">
+                              <p className="font-semibold text-ink">{COURSE_SESSIONS_LABEL}</p>
+                              <p>{COURSE_MODE_DISPLAY}</p>
+                            </div>
 
-                            <div className="mt-6 pt-4 border-t border-rule flex items-center gap-2.5">
+                            <div className="mt-6 pt-4 border-t border-rule flex flex-col gap-2.5">
                               <button
                                 type="button"
-                                onClick={() => onNavigate(`/courses/${course.slug}`)}
-                                className="btn-secondary flex-1 min-h-[44px] px-3 text-xs"
+                                onClick={() => onBookDemo(course, activeGroup.defaultClass)}
+                                className="btn-primary w-full min-h-[44px] px-3 text-xs"
                               >
-                                <span>View details</span>
-                                <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                <CalendarCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                <span>Book a Demo Session</span>
                               </button>
                               <button
                                 type="button"
-                                onClick={() => onEnrol(course.slug, activeGroup.defaultClass)}
-                                className="btn-primary flex-1 min-h-[44px] px-3 text-xs"
+                                onClick={() => onNavigate(`/courses/${course.slug}`)}
+                                className="btn-secondary w-full min-h-[42px] px-3 text-xs"
                               >
-                                Register
+                                <span>View details</span>
+                                <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
                               </button>
                             </div>
                           </div>
@@ -695,7 +734,7 @@ export function HomePage({ onNavigate, onEnrol, onBookTrial, onEnquireKit }: Hom
                 Enroll Your Child
               </h2>
               <p className="mt-4 text-base sm:text-lg text-ink-muted leading-relaxed max-w-[46ch]">
-                Fun, guided live sessions for Classes 3 to 12.
+                Fun, guided live sessions for Grade 1 to Grade 9.
               </p>
 
               <ul className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-[520px]">
@@ -766,12 +805,12 @@ export function HomePage({ onNavigate, onEnrol, onBookTrial, onEnquireKit }: Hom
             </button>
           </div>
 
-          {/* Interactive "Choose your class" tabs */}
+          {/* Interactive "Choose your grade" tabs */}
           <div className="mb-10">
-            <p className="text-sm font-bold text-ink mb-3">Choose your class</p>
+            <p className="text-sm font-bold text-ink mb-3">Choose your grade</p>
             <div
               role="tablist"
-              aria-label="Filter courses by school class"
+              aria-label="Filter courses by grade group"
               className="flex flex-wrap items-center gap-2 p-1.5 rounded-2xl bg-white border border-rule shadow-soft w-fit max-w-full"
             >
               {CLASS_TABS.map((tab) => {
@@ -798,7 +837,7 @@ export function HomePage({ onNavigate, onEnrol, onBookTrial, onEnquireKit }: Hom
               <p className="mt-3 text-sm font-semibold text-ink-muted tabular-nums" aria-live="polite">
                 {activeTabObj.id === 'all'
                   ? `Showing all ${tabFilteredCourses.length} courses`
-                  : `Showing ${tabFilteredCourses.length} suitable ${
+                  : `Showing ${tabFilteredCourses.length} ${
                       tabFilteredCourses.length === 1 ? 'course' : 'courses'
                     } for ${activeTabObj.label}`}
               </p>
@@ -817,6 +856,7 @@ export function HomePage({ onNavigate, onEnrol, onBookTrial, onEnquireKit }: Hom
             <GroupedCoursesGrid
               courses={tabFilteredCourses}
               onViewDetails={(slug) => onNavigate(`/courses/${slug}`)}
+              onBookDemo={onBookDemo}
             />
           ) : courses.length > 0 ? (
             <div className="rounded-2xl bg-surface border border-rule p-10 text-center shadow-soft">
@@ -1152,7 +1192,7 @@ export function HomePage({ onNavigate, onEnrol, onBookTrial, onEnquireKit }: Hom
               className="btn-primary w-full sm:w-auto min-h-[50px] px-8 text-sm"
             >
               <CalendarCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>Book Free Trial</span>
+              <span>Book a Demo</span>
             </button>
           </div>
         </div>
@@ -1281,23 +1321,23 @@ export function HomePage({ onNavigate, onEnrol, onBookTrial, onEnquireKit }: Hom
                 Book a quick parent enquiry call
               </h2>
               <p className="mt-3 text-base text-ink-muted leading-relaxed">
-                Pick a preferred time for a quick call or a free live trial class.
+                Pick a preferred time for a quick call or a live Demo session.
               </p>
 
               <div className="mt-6 flex flex-wrap items-center gap-3">
                 <button
                   type="button"
                   onClick={() => {
-                    setFinalFormType('Free trial');
+                    setFinalFormType('Demo');
                     const wrap = document.getElementById('enquire-form-wrap');
                     wrap?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
                   }}
                   className="btn-primary min-h-[48px]"
                 >
                   <CalendarCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>Book a free trial</span>
+                  <span>Book a Demo</span>
                 </button>
-                {finalFormType === 'Free trial' && (
+                {finalFormType === 'Demo' && (
                   <button
                     type="button"
                     onClick={() => setFinalFormType('General')}
@@ -1331,13 +1371,13 @@ export function HomePage({ onNavigate, onEnrol, onBookTrial, onEnquireKit }: Hom
             <div id="enquire-form-wrap" className="lg:col-span-7">
               <EnquiryForm
                 enquiryType={finalFormType}
-                heading={finalFormType === 'Free trial' ? 'Book a free trial class' : 'Send a quick enquiry'}
+                heading={finalFormType === 'Demo' ? 'Book a Demo session' : 'Send a quick enquiry'}
                 subtext={
-                  finalFormType === 'Free trial'
-                    ? 'Two quick steps to request a free live trial slot.'
+                  finalFormType === 'Demo'
+                    ? 'Two quick steps to request a live Demo session slot.'
                     : 'Two quick steps to get matching batch timings.'
                 }
-                submitLabel={finalFormType === 'Free trial' ? 'Book a free trial' : 'Submit enquiry'}
+                submitLabel={finalFormType === 'Demo' ? 'Book a Demo' : 'Submit enquiry'}
               />
             </div>
           </div>

@@ -17,7 +17,7 @@ import {
   isQuotaExceededError,
   normalizeIndianPhone,
 } from '../lib/firebase';
-import { isSchoolPartnershipCourse } from '../utils/courseMeta';
+import { formatCourseTitleWithBadge, isSchoolPartnershipCourse } from '../utils/courseMeta';
 import { usePageSeo } from '../utils/seo';
 import type { SchoolBoard } from '../types';
 
@@ -72,7 +72,7 @@ export function SchoolRegistrationPage({ onNavigate }: SchoolRegistrationPagePro
   usePageSeo({
     title: 'School Registration – Partner With Topper Shiksha',
     description:
-      'Register your school to partner with Topper Shiksha for hands-on Robotics, STEM, Vedic Maths, Coding, Design, and complete skill programs.',
+      'Register your school to partner with Topper Shiksha for hands-on skill programs across Grade 1 & 2, Grade 3–5, and Grade 6–9.',
   });
 
   const { courses, loading: coursesLoading } = usePublicData();
@@ -97,16 +97,16 @@ export function SchoolRegistrationPage({ onNavigate }: SchoolRegistrationPagePro
 
   const programOptions = useMemo(() => {
     const source = courses.length > 0 ? courses : FALLBACK_COURSES;
-    const titles: string[] = [];
+    const labels: string[] = [];
     const seen = new Set<string>();
     for (const c of source) {
       if (isSchoolPartnershipCourse(c)) continue;
-      const clean = c.title.trim();
+      const clean = formatCourseTitleWithBadge(c).trim();
       if (!clean || seen.has(clean.toLowerCase())) continue;
       seen.add(clean.toLowerCase());
-      titles.push(clean);
+      labels.push(clean);
     }
-    return titles;
+    return labels;
   }, [courses]);
 
   const toggleClass = (cls: number) => {

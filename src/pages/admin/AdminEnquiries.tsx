@@ -60,15 +60,19 @@ export function AdminEnquiries({ enquiries, onChanged }: AdminEnquiriesProps) {
     return Array.from(map.entries());
   }, [enquiries]);
 
-  const freeTrialCount = useMemo(
-    () => enquiries.filter((item) => item.enquiryType === 'Free trial').length,
+  const demoCount = useMemo(
+    () =>
+      enquiries.filter(
+        (item) => item.enquiryType === 'Demo' || item.enquiryType === 'Free trial'
+      ).length,
     [enquiries]
   );
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return enquiries.filter((item) => {
-      const normalizedType = item.enquiryType === 'Free trial' ? 'Free trial' : 'General';
+      const normalizedType =
+        item.enquiryType === 'Demo' || item.enquiryType === 'Free trial' ? 'Demo' : 'General';
       if (typeFilter !== 'All' && normalizedType !== typeFilter) return false;
       if (statusFilter !== 'All' && item.status !== statusFilter) return false;
       if (courseFilter !== 'All' && item.courseSlug !== courseFilter) return false;
@@ -196,7 +200,7 @@ export function AdminEnquiries({ enquiries, onChanged }: AdminEnquiriesProps) {
               className="min-h-[44px] px-3 rounded-lg border border-rule bg-background text-ink text-sm font-semibold"
             >
               <option value="All">All types</option>
-              <option value="Free trial">Free trial ({freeTrialCount})</option>
+              <option value="Demo">Demo ({demoCount})</option>
               <option value="General">General</option>
             </select>
 
@@ -384,10 +388,10 @@ export function AdminEnquiries({ enquiries, onChanged }: AdminEnquiriesProps) {
                       <h3 className="text-lg font-bold text-ink">
                         {item.childName} (Class {item.childClass})
                       </h3>
-                      {item.enquiryType === 'Free trial' && (
+                      {(item.enquiryType === 'Demo' || item.enquiryType === 'Free trial') && (
                         <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-lg bg-accent-tint border border-accent-border text-accent-text">
                           <CalendarCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                          <span>Free trial</span>
+                          <span>Demo</span>
                         </span>
                       )}
                       <span

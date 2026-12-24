@@ -8,6 +8,7 @@ import {
   Clapperboard,
   ClipboardCheck,
   ExternalLink,
+  GraduationCap,
   Images,
   Inbox,
   LayoutDashboard,
@@ -35,6 +36,7 @@ import {
   fetchAllReviewVideosAdmin,
   fetchAllSchoolRegistrationsAdmin,
   fetchAllTestimonialsAdmin,
+  fetchAllTrainerRegistrationsAdmin,
   fetchPublicGallery,
   fetchPublicVideos,
 } from '../lib/db';
@@ -43,6 +45,7 @@ import { AdminOverview } from './admin/AdminOverview';
 import { AdminEnquiries } from './admin/AdminEnquiries';
 import { AdminRegistrations } from './admin/AdminRegistrations';
 import { AdminSchoolRegistrations } from './admin/AdminSchoolRegistrations';
+import { AdminTrainerRegistrations } from './admin/AdminTrainerRegistrations';
 import { AdminCourses } from './admin/AdminCourses';
 import { AdminKits } from './admin/AdminKits';
 import { AdminGallery } from './admin/AdminGallery';
@@ -61,6 +64,7 @@ import type {
   ManagedVideo,
   RegistrationRecord,
   SchoolRegistrationRecord,
+  TrainerRegistrationRecord,
 } from '../types';
 
 type AdminTab =
@@ -68,6 +72,7 @@ type AdminTab =
   | 'enquiries'
   | 'registrations'
   | 'schoolRegistrations'
+  | 'trainerRegistrations'
   | 'courses'
   | 'kits'
   | 'gallery'
@@ -80,6 +85,7 @@ const TABS: { id: AdminTab; label: string; icon: typeof LayoutDashboard }[] = [
   { id: 'enquiries', label: 'Enquiries', icon: Inbox },
   { id: 'registrations', label: 'Registrations', icon: ClipboardCheck },
   { id: 'schoolRegistrations', label: 'School Registrations', icon: Building2 },
+  { id: 'trainerRegistrations', label: 'Trainer Registrations', icon: GraduationCap },
   { id: 'courses', label: 'Courses', icon: BookOpen },
   { id: 'kits', label: 'Kits', icon: Box },
   { id: 'gallery', label: 'Gallery', icon: Images },
@@ -111,6 +117,7 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
   const [enquiries, setEnquiries] = useState<EnquiryRecord[]>([]);
   const [registrations, setRegistrations] = useState<RegistrationRecord[]>([]);
   const [schoolRegistrations, setSchoolRegistrations] = useState<SchoolRegistrationRecord[]>([]);
+  const [trainerRegistrations, setTrainerRegistrations] = useState<TrainerRegistrationRecord[]>([]);
   const [courses, setCourses] = useState<ManagedCourse[]>([]);
   const [kits, setKits] = useState<ManagedKitItem[]>([]);
   const [gallery, setGallery] = useState<ManagedGalleryItem[]>([]);
@@ -136,10 +143,11 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
     setLoadingData(true);
     setDataError(null);
     try {
-      const [enq, reg, schReg, crs, kts, gal, vid, tst, revVid] = await Promise.all([
+      const [enq, reg, schReg, trnReg, crs, kts, gal, vid, tst, revVid] = await Promise.all([
         fetchAllEnquiriesAdmin(),
         fetchAllRegistrationsAdmin(),
         fetchAllSchoolRegistrationsAdmin(),
+        fetchAllTrainerRegistrationsAdmin().catch(() => [] as TrainerRegistrationRecord[]),
         fetchAllCoursesAdmin(),
         fetchAllKitsAdmin(),
         fetchPublicGallery(),
@@ -150,6 +158,7 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
       setEnquiries(enq);
       setRegistrations(reg);
       setSchoolRegistrations(schReg);
+      setTrainerRegistrations(trnReg);
       setCourses(crs);
       setKits(kts);
       setGallery(gal);
@@ -193,6 +202,7 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
       setEnquiries([]);
       setRegistrations([]);
       setSchoolRegistrations([]);
+      setTrainerRegistrations([]);
       setCourses([]);
       setKits([]);
       setGallery([]);
@@ -299,6 +309,7 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
 
   const newEnqCount = enquiries.filter((e) => e.status === 'New').length;
   const newSchoolCount = schoolRegistrations.filter((s) => s.status === 'New').length;
+  const newTrainerCount = trainerRegistrations.filter((t) => t.status === 'New').length;
 
   return (
     <div className="min-h-screen bg-background">
@@ -396,6 +407,17 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                     {newSchoolCount}
                   </span>
                 )}
+                {id === 'trainerRegistrations' && newTrainerCount > 0 && (
+                  <span
+                    className={`ml-1 px-2 py-0.5 rounded-lg text-xs font-bold tabular-nums ${
+                      active
+                        ? 'bg-white/20 text-white'
+                        : 'bg-accent-tint border border-accent-border text-accent-text'
+                    }`}
+                  >
+                    {newTrainerCount}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -433,6 +455,11 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
         ) : tab === 'schoolRegistrations' ? (
           <AdminSchoolRegistrations
             records={schoolRegistrations}
+            onChanged={loadAll}
+          />
+        ) : tab === 'trainerRegistrations' ? (
+          <AdminTrainerRegistrations
+            records={trainerRegistrations}
             onChanged={loadAll}
           />
         ) : tab === 'courses' ? (

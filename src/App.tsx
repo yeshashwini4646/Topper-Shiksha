@@ -10,8 +10,10 @@ import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { MobileBottomBar } from './components/MobileBottomBar';
 import { FloatingWhatsAppButton } from './components/FloatingWhatsAppButton';
+import { DemoSessionModal, type DemoSessionRequest } from './components/DemoSessionModal';
 import { HomePage } from './pages/HomePage';
-import { isSchoolPartnershipCourse } from './utils/courseMeta';
+import { isLegacyCourse, isSchoolPartnershipCourse } from './utils/courseMeta';
+import type { CourseItem } from './types';
 
 const CoursesPage = lazy(() =>
   import('./pages/CoursesPage').then((m) => ({ default: m.CoursesPage }))
@@ -27,6 +29,9 @@ const SchoolRegistrationPage = lazy(() =>
 );
 const SchoolLoginPage = lazy(() =>
   import('./pages/SchoolLoginPage').then((m) => ({ default: m.SchoolLoginPage }))
+);
+const TrainerRegistrationPage = lazy(() =>
+  import('./pages/TrainerRegistrationPage').then((m) => ({ default: m.TrainerRegistrationPage }))
 );
 const SummerCampPage = lazy(() =>
   import('./pages/SummerCampPage').then((m) => ({ default: m.SummerCampPage }))
@@ -61,6 +66,7 @@ function getCurrentRoute(): RouteState {
 function AppRouter() {
   const { courses, loading } = usePublicData();
   const [route, setRoute] = useState<RouteState>(getCurrentRoute);
+  const [demoRequest, setDemoRequest] = useState<DemoSessionRequest | null>(null);
 
   useEffect(() => {
     const handlePopState = () => {
@@ -109,7 +115,7 @@ function AppRouter() {
   }, [courses]);
 
   const handleEnrol = useCallback(
-    (courseSlug?: string, childClass?: string, type?: 'free-trial', kitName?: string) => {
+    (courseSlug?: string, childClass?: string, type?: 'demo' | 'free-trial', kitName?: string) => {
       if (courseSlug) {
         const targetCourse = courses.find((c) => c.slug === courseSlug);
         if (
@@ -121,7 +127,7 @@ function AppRouter() {
         }
       }
       const params = new URLSearchParams();
-      if (type === 'free-trial') params.set('type', 'free-trial');
+      if (type === 'demo' || type === 'free-trial') params.set('type', 'demo');
       if (courseSlug) params.set('course', courseSlug);
       if (childClass) params.set('class', childClass);
       if (kitName) params.set('kit', kitName);
@@ -142,15 +148,20 @@ function AppRouter() {
   const preselectedCourseSlug = searchParams.get('course') || undefined;
   const preselectedClass = searchParams.get('class') || undefined;
   const preselectedKitName = searchParams.get('kit') || undefined;
+  const typeParam = searchParams.get('type');
   const enquiryTypeParam =
-    searchParams.get('type') === 'free-trial' ? 'Free trial' : 'General';
+    typeParam === 'demo' || typeParam === 'free-trial' ? 'Demo' : 'General';
 
-  const handleBookTrial = useCallback(
+  const handleBookDemo = useCallback(
     (courseSlug?: string) => {
-      handleEnrol(courseSlug || activeCourse?.slug || undefined, undefined, 'free-trial');
+      handleEnrol(courseSlug || activeCourse?.slug || undefined, undefined, 'demo');
     },
     [handleEnrol, activeCourse?.slug]
   );
+
+  const handleOpenDemoModal = useCallback((course: CourseItem, defaultGrade?: string) => {
+    setDemoRequest({ course, defaultGrade });
+  }, []);
 
   const handleEnquireKit = useCallback(
     (kitName: string) => {
@@ -177,8 +188,15 @@ function AppRouter() {
         setRoute({ pathname: '/school-registration', search: '' });
         window.scrollTo({ top: 0, behavior: 'auto' });
       }
+    } else if (
+      courseSlugMatch &&
+      (isLegacyCourse({ slug: courseSlugMatch }) || (!loading && !activeCourse))
+    ) {
+      window.history.replaceState({}, '', '/courses');
+      setRoute({ pathname: '/courses', search: '' });
+      window.scrollTo({ top: 0, behavior: 'auto' });
     }
-  }, [activeCourse, courses, preselectedCourseSlug, route.pathname]);
+  }, [activeCourse, courseSlugMatch, courses, loading, preselectedCourseSlug, route.pathname]);
 
   // Admin dashboard route uses its own dedicated layout and auth gate
   if (route.pathname === '/admin' || route.pathname === '/admin/') {
@@ -201,8 +219,19 @@ function AppRouter() {
   let pageContent: React.ReactNode;
   if (route.pathname === '/school-registration' || route.pathname === '/school-registration/') {
     pageContent = <SchoolRegistrationPage onNavigate={navigate} />;
+  } else if (
+    route.pathname === '/trainer-registration' ||
+    route.pathname === '/trainer-registration/'
+  ) {
+    pageContent = <TrainerRegistrationPage onNavigate={navigate} />;
   } else if (route.pathname === '/courses') {
-    pageContent = <CoursesPage onNavigate={navigate} onEnrol={handleEnrol} />;
+    pageContent = (
+      <CoursesPage
+        onNavigate={navigate}
+        onEnrol={handleEnrol}
+        onBookDemo={handleOpenDemoModal}
+      />
+    );
   } else if (courseSlugMatch) {
     if (loading) {
       pageContent = (
@@ -218,26 +247,16 @@ function AppRouter() {
           course={activeCourse}
           onNavigate={navigate}
           onEnrol={handleEnrol}
-          onBookTrial={handleBookTrial}
+          onBookDemo={handleOpenDemoModal}
         />
       );
     } else {
       pageContent = (
-        <div className="min-h-[60vh] flex items-center justify-center px-4 py-16 bg-background">
-          <div className="max-w-md w-full rounded-2xl bg-surface border border-rule p-8 text-center shadow-soft">
-            <h1 className="text-2xl font-bold text-ink">Course not found</h1>
-            <p className="mt-2 text-base text-ink-muted">
-              This course may be hidden or no longer available.
-            </p>
-            <button
-              type="button"
-              onClick={() => navigate('/courses')}
-              className="mt-6 btn-primary"
-            >
-              Browse visible courses
-            </button>
-          </div>
-        </div>
+        <CoursesPage
+          onNavigate={navigate}
+          onEnrol={handleEnrol}
+          onBookDemo={handleOpenDemoModal}
+        />
       );
     }
   } else if (route.pathname === '/enroll' || route.pathname === '/enrol') {
@@ -259,7 +278,8 @@ function AppRouter() {
       <HomePage
         onNavigate={navigate}
         onEnrol={handleEnrol}
-        onBookTrial={handleBookTrial}
+        onBookTrial={handleBookDemo}
+        onBookDemo={handleOpenDemoModal}
         onEnquireKit={handleEnquireKit}
       />
     );
@@ -267,7 +287,7 @@ function AppRouter() {
 
   return (
     <div className="min-h-screen flex flex-col bg-background text-ink">
-      <Header currentPath={route.pathname} onNavigate={navigate} onBookTrial={() => handleBookTrial()} />
+      <Header currentPath={route.pathname} onNavigate={navigate} onBookTrial={() => handleBookDemo()} />
       <main id="main-content" className="flex-1">
         <Suspense fallback={<PageLoadingFallback />}>
           {pageContent}
@@ -276,6 +296,7 @@ function AppRouter() {
       <Footer onNavigate={navigate} />
       <FloatingWhatsAppButton currentPath={route.pathname} activeCourse={activeCourse} />
       <MobileBottomBar currentPath={route.pathname} onEnrol={handleEnrol} activeCourse={activeCourse} />
+      <DemoSessionModal request={demoRequest} onClose={() => setDemoRequest(null)} />
     </div>
   );
 }

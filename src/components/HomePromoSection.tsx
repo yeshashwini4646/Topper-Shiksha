@@ -1,7 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Building2, CalendarCheck, Check, Compass } from 'lucide-react';
 import type { CourseItem } from '../types';
-import { isSchoolPartnershipCourse } from '../utils/courseMeta';
+import {
+  getBadgeClassName,
+  getCourseBadges,
+  getCourseGradeGroup,
+  GRADE_GROUPS,
+  type GradeGroupId,
+  isSchoolPartnershipCourse,
+} from '../utils/courseMeta';
 
 interface HomePromoSectionProps {
   courses: CourseItem[];
@@ -12,25 +19,11 @@ interface HomePromoSectionProps {
 const SKILL_TAGS = [
   'Robotics',
   'STEM',
-  'Vedic Maths',
+  'Drones',
+  'Languages',
   'Python',
-  'Web Development',
   'Design & Animation',
 ] as const;
-
-interface ClassBand {
-  id: '1-4' | '5-7' | '8-10';
-  label: string;
-  classes: number[];
-  /** Default class value passed to the Free Trial form dropdown (Classes 3–12) */
-  defaultClass: string;
-}
-
-const CLASS_BANDS: ClassBand[] = [
-  { id: '1-4', label: '1–4', classes: [1, 2, 3, 4], defaultClass: '4' },
-  { id: '5-7', label: '5–7', classes: [5, 6, 7], defaultClass: '6' },
-  { id: '8-10', label: '8–10', classes: [8, 9, 10], defaultClass: '9' },
-];
 
 // Intentionally empty until confirmed by the site owner (no placeholders shown).
 const PROMO_TICKS: string[] = [];
@@ -43,7 +36,7 @@ export function HomePromoSection({
 }: HomePromoSectionProps) {
   const sectionRef = useRef<HTMLElement | null>(null);
   const [isVisible, setIsVisible] = useState(false);
-  const [selectedBandId, setSelectedBandId] = useState<ClassBand['id']>('5-7');
+  const [selectedBandId, setSelectedBandId] = useState<GradeGroupId>('grade-1-2');
   const [selectedCourseSlug, setSelectedCourseSlug] = useState<string>('');
 
   // Light scroll-in reveal that respects prefers-reduced-motion
@@ -80,14 +73,13 @@ export function HomePromoSection({
   }, []);
 
   const activeBand =
-    CLASS_BANDS.find((b) => b.id === selectedBandId) || CLASS_BANDS[1];
+    GRADE_GROUPS.find((b) => b.id === selectedBandId) || GRADE_GROUPS[0];
 
   const matchingCourses = useMemo(() => {
     return courses.filter(
       (course) =>
         !isSchoolPartnershipCourse(course) &&
-        Array.isArray(course.classes) &&
-        course.classes.some((cls) => activeBand.classes.includes(cls))
+        getCourseGradeGroup(course) === activeBand.id
     );
   }, [courses, activeBand]);
 
@@ -149,7 +141,7 @@ export function HomePromoSection({
                 id="home-promo-heading"
                 className="mt-4 text-3xl sm:text-4xl lg:text-[2.6rem] font-bold text-primary leading-[1.12] tracking-tight"
               >
-                One Academy. Six Future Skills.
+                One Academy. Many Future Skills.
               </h2>
 
               <p className="mt-3 text-base sm:text-lg text-ink-muted leading-relaxed max-w-[54ch]">
@@ -180,8 +172,8 @@ export function HomePromoSection({
                   className="btn-primary flex-1 min-w-0 min-h-[44px] sm:min-h-[50px] px-1.5 min-[375px]:px-2 sm:px-3 lg:px-2 xl:px-3 gap-1 sm:gap-1.5 text-[9.5px] min-[375px]:text-[10.5px] sm:text-[11px] lg:text-[9.5px] xl:text-[11.5px] tracking-normal sm:tracking-[0.02em] lg:tracking-normal xl:tracking-[0.02em] whitespace-nowrap"
                 >
                   <CalendarCheck className="hidden sm:block lg:hidden xl:block h-3.5 w-3.5 xl:h-4 xl:w-4 shrink-0" aria-hidden="true" />
-                  <span className="sm:hidden">Free Trial</span>
-                  <span className="hidden sm:inline">Book Free Trial</span>
+                  <span className="sm:hidden">Demo</span>
+                  <span className="hidden sm:inline">Book a Demo</span>
                 </button>
 
                 <button
@@ -228,15 +220,15 @@ export function HomePromoSection({
 
               <div className="rounded-2xl bg-tint border border-rule p-5">
                 <p className="text-sm font-bold text-ink">
-                  Pick your child’s class
+                  Pick your child’s grade
                 </p>
 
                 <div
                   role="group"
-                  aria-label="Pick your child's class"
+                  aria-label="Pick your child's grade"
                   className="mt-3 grid grid-cols-3 gap-2"
                 >
-                  {CLASS_BANDS.map((band) => {
+                  {GRADE_GROUPS.map((band) => {
                     const isActive = band.id === selectedBandId;
                     return (
                       <button
@@ -244,13 +236,13 @@ export function HomePromoSection({
                         type="button"
                         aria-pressed={isActive}
                         onClick={() => setSelectedBandId(band.id)}
-                        className={`min-h-[44px] px-3 rounded-xl text-sm font-bold border transition-all duration-150 cursor-pointer focus-visible:outline-primary ${
+                        className={`min-h-[44px] px-2 sm:px-3 rounded-xl text-xs sm:text-sm font-bold border transition-all duration-150 cursor-pointer focus-visible:outline-primary ${
                           isActive
                             ? 'bg-primary text-white border-primary shadow-soft'
                             : 'bg-surface text-ink border-rule hover:border-primary hover:text-primary'
                         }`}
                       >
-                        Class {band.label}
+                        {band.label}
                       </button>
                     );
                   })}
@@ -258,32 +250,38 @@ export function HomePromoSection({
 
                 <div className="mt-4" aria-live="polite">
                   <p className="text-xs font-bold uppercase tracking-wide text-accent-text mb-2.5">
-                    Suitable courses for Class {activeBand.label}
+                    Courses for {activeBand.label} ({matchingCourses.length})
                   </p>
 
                   {matchingCourses.length > 0 ? (
-                    <ul className="space-y-2">
+                    <ul className="space-y-2 max-h-64 overflow-y-auto pr-1">
                       {matchingCourses.map((course) => {
                         const isSelected = activeCourse?.slug === course.slug;
+                        const badges = getCourseBadges(course);
                         return (
                           <li key={course.slug}>
                             <button
                               type="button"
                               aria-pressed={isSelected}
                               onClick={() => setSelectedCourseSlug(course.slug)}
-                              className={`w-full text-left flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border transition-all duration-150 cursor-pointer focus-visible:outline-primary ${
+                              className={`w-full text-left flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl border transition-all duration-150 cursor-pointer focus-visible:outline-primary ${
                                 isSelected
                                   ? 'bg-surface border-primary shadow-soft ring-1 ring-primary/20'
                                   : 'bg-surface/80 border-rule hover:border-primary/60 hover:bg-surface'
                               }`}
                             >
-                              <div className="min-w-0">
-                                <p className="text-sm font-bold text-ink truncate">
+                              <div className="min-w-0 flex flex-wrap items-center gap-x-2 gap-y-1">
+                                <span className="text-sm font-bold text-ink leading-snug">
                                   {course.title}
-                                </p>
-                                <p className="text-xs text-ink-muted truncate">
-                                  {course.classRange}
-                                </p>
+                                </span>
+                                {badges.map((badge) => (
+                                  <span
+                                    key={badge}
+                                    className={`inline-flex items-center px-1.5 py-0.5 rounded border text-[10px] font-bold uppercase tracking-wide whitespace-nowrap shrink-0 ${getBadgeClassName(badge)}`}
+                                  >
+                                    {badge}
+                                  </span>
+                                ))}
                               </div>
                               <span
                                 className={`inline-flex items-center gap-1 text-xs font-bold shrink-0 ${
@@ -306,7 +304,7 @@ export function HomePromoSection({
                     </ul>
                   ) : (
                     <p className="text-sm text-ink-muted bg-surface border border-rule rounded-xl px-3.5 py-3">
-                      Courses for this class group will appear here soon.
+                      Courses for this grade group will appear here soon.
                     </p>
                   )}
                 </div>

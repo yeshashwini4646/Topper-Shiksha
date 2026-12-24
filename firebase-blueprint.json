@@ -45,7 +45,7 @@
         },
         "durationLabel": {
           "type": "string",
-          "minLength": 1,
+          "minLength": 0,
           "maxLength": 60
         },
         "modeLabel": {
@@ -55,7 +55,7 @@
         },
         "feeLabel": {
           "type": "string",
-          "minLength": 1,
+          "minLength": 0,
           "maxLength": 60
         },
         "feeNote": {
@@ -185,6 +185,9 @@
         "alt": {
           "type": "string",
           "maxLength": 250
+        },
+        "showOnHome": {
+          "type": "boolean"
         },
         "order": {
           "type": "number"
@@ -343,8 +346,8 @@
         },
         "enquiryType": {
           "type": "string",
-          "enum": ["General", "Free trial"],
-          "description": "Tags whether the submission is a Free trial booking or a General enquiry."
+          "enum": ["General", "Demo", "Free trial"],
+          "description": "Tags whether the submission is a Demo session booking or a General enquiry."
         },
         "status": {
           "type": "string",
@@ -767,6 +770,108 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "TrainerRegistration": {
+      "title": "TrainerRegistration",
+      "description": "Public trainer application submission. Write-only for public visitors; read/update/delete strictly for admin.",
+      "type": "object",
+      "properties": {
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[6-9][0-9]{9}$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 160,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+        },
+        "city": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "qualification": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "experienceYears": {
+          "type": "number"
+        },
+        "subjects": {
+          "type": "array",
+          "description": "Selected course subjects, 1 to 35 items."
+        },
+        "gradesPreferred": {
+          "type": "array",
+          "description": "Preferred grade groups, 1 to 3 items."
+        },
+        "availability": {
+          "type": "string",
+          "enum": [
+            "Weekdays",
+            "Weekends",
+            "Both Weekdays & Weekends",
+            "Full-time",
+            "Part-time / Hourly"
+          ]
+        },
+        "resumeUrl": {
+          "type": "string",
+          "minLength": 12,
+          "maxLength": 500,
+          "pattern": "^https://[^\\s]+\\.[^\\s]+$"
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "consent": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["New", "Contacted", "Selected", "Rejected"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "fullName",
+        "phone",
+        "email",
+        "city",
+        "qualification",
+        "experienceYears",
+        "subjects",
+        "gradesPreferred",
+        "availability",
+        "resumeUrl",
+        "message",
+        "consent",
+        "status",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -805,6 +910,10 @@
     "/reviewVideos/{reviewVideoId}": {
       "schema": { "$ref": "#/entities/ReviewVideo" },
       "description": "Publicly readable visible review video cards (hidden == false); admin full CRUD."
+    },
+    "/trainerRegistrations/{registrationId}": {
+      "schema": { "$ref": "#/entities/TrainerRegistration" },
+      "description": "Write-only for public trainer applications; strictly admin-only read/update/delete."
     }
   }
 }

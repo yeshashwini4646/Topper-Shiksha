@@ -13,10 +13,11 @@ import {
   importSiteImagesToGalleryAdmin,
   reorderGalleryAdmin,
   updateGalleryCategoryAdmin,
+  updateGalleryShowOnHomeAdmin,
   uploadGalleryImageAdmin,
 } from '../../lib/db';
 import { formatReadableError } from '../../lib/firebase';
-import { isAwardGalleryItem, isCourseGalleryItem } from '../../utils/galleryFilter';
+import { isAwardGalleryItem, isShownOnHome } from '../../utils/galleryFilter';
 import type { ManagedGalleryItem } from '../../types';
 
 const GALLERY_CATEGORY_OPTIONS = [
@@ -40,6 +41,7 @@ export function AdminGallery({ items, onChanged }: AdminGalleryProps) {
   const [category, setCategory] = useState('Showcase');
   const [caption, setCaption] = useState('');
   const [alt, setAlt] = useState('');
+  const [showOnHome, setShowOnHome] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [importing, setImporting] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -69,6 +71,7 @@ export function AdminGallery({ items, onChanged }: AdminGalleryProps) {
           caption: caption.trim(),
           alt: alt.trim() || title.trim(),
           order: maxOrder + 1,
+          showOnHome,
         },
         (msg) => setFeedback({ type: 'ok', text: msg })
       );
@@ -76,6 +79,7 @@ export function AdminGallery({ items, onChanged }: AdminGalleryProps) {
       setTitle('');
       setCaption('');
       setAlt('');
+      setShowOnHome(true);
       if (fileInputRef.current) fileInputRef.current.value = '';
       await onChanged();
       setFeedback({ type: 'ok', text: 'Image uploaded and added to gallery.' });
@@ -153,6 +157,29 @@ export function AdminGallery({ items, onChanged }: AdminGalleryProps) {
           nextCategory === 'Awards'
             ? `"${item.title}" moved to Awards (Certificates & Awards section).`
             : `"${item.title}" category updated to ${nextCategory}.`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'err',
+        text: formatReadableError(err),
+      });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleToggleShowOnHome = async (item: ManagedGalleryItem) => {
+    const nextValue = !isShownOnHome(item);
+    setBusyId(item.id);
+    setFeedback(null);
+    try {
+      await updateGalleryShowOnHomeAdmin(item.id, nextValue);
+      await onChanged();
+      setFeedback({
+        type: 'ok',
+        text: nextValue
+          ? `"${item.title}" is now shown on the Home page.`
+          : `"${item.title}" is now hidden from the Home page.`,
       });
     } catch (err) {
       setFeedback({
@@ -280,6 +307,31 @@ export function AdminGallery({ items, onChanged }: AdminGalleryProps) {
               className="w-full min-h-[44px] px-3 rounded-lg border border-rule bg-background text-ink"
             />
           </div>
+
+          <div className="sm:col-span-2">
+            <label className="inline-flex items-center gap-3 cursor-pointer select-none">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={showOnHome}
+                onClick={() => setShowOnHome((prev) => !prev)}
+                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors ${
+                  showOnHome
+                    ? 'bg-primary border-primary'
+                    : 'bg-rule border-rule'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${
+                    showOnHome ? 'translate-x-5' : 'translate-x-1'
+                  }`}
+                />
+              </button>
+              <span className="text-sm font-semibold text-ink">
+                Show on Home
+              </span>
+            </label>
+          </div>
         </div>
 
         <button type="submit" disabled={uploading} className="btn-primary min-h-[48px]">
@@ -329,13 +381,13 @@ export function AdminGallery({ items, onChanged }: AdminGalleryProps) {
                     <p className="text-xs font-semibold text-ink-muted">
                       #{idx + 1} · {item.category}
                     </p>
-                    {isAwardGalleryItem(item) ? (
-                      <span className="text-[11px] font-bold text-primary">
-                        Shown in Awards
-                      </span>
-                    ) : isCourseGalleryItem(item) ? (
+                    {!isShownOnHome(item) ? (
                       <span className="text-[11px] font-bold text-accent-text">
                         Hidden on Home
+                      </span>
+                    ) : isAwardGalleryItem(item) ? (
+                      <span className="text-[11px] font-bold text-primary">
+                        Shown in Awards
                       </span>
                     ) : null}
                   </div>
@@ -343,6 +395,29 @@ export function AdminGallery({ items, onChanged }: AdminGalleryProps) {
                   {item.caption && (
                     <p className="mt-1 text-sm text-ink-muted line-clamp-2">{item.caption}</p>
                   )}
+
+                  <div className="mt-3 flex items-center justify-between gap-3 rounded-lg border border-rule bg-background px-3 py-2">
+                    <span className="text-xs font-semibold text-ink">Show on Home</span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-label={`Show ${item.title} on Home`}
+                      aria-checked={isShownOnHome(item)}
+                      disabled={busyId === item.id}
+                      onClick={() => void handleToggleShowOnHome(item)}
+                      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors disabled:opacity-50 cursor-pointer ${
+                        isShownOnHome(item)
+                          ? 'bg-primary border-primary'
+                          : 'bg-rule border-rule'
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${
+                          isShownOnHome(item) ? 'translate-x-5' : 'translate-x-1'
+                        }`}
+                      />
+                    </button>
+                  </div>
 
                   <div className="mt-3">
                     <label

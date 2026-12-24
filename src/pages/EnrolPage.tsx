@@ -2,7 +2,13 @@ import { ArrowLeft, CalendarCheck, ShieldCheck } from 'lucide-react';
 import { EnquiryForm } from '../components/EnquiryForm';
 import { usePublicData } from '../contexts/PublicDataContext';
 import type { EnquiryType } from '../types';
-import { getAgeGroupLabel } from '../utils/courseMeta';
+import {
+  COURSE_MODE_DISPLAY,
+  COURSE_SESSIONS_LABEL,
+  getAgeGroupLabel,
+  getBadgeClassName,
+  getCourseBadges,
+} from '../utils/courseMeta';
 import { usePageSeo } from '../utils/seo';
 
 interface EnrolPageProps {
@@ -23,21 +29,22 @@ export function EnrolPage({
   const { courses } = usePublicData();
   const course = courses.find((c) => c.slug === preselectedCourseSlug);
   const ageGroup = course ? getAgeGroupLabel(course.classes, course.classRange) : '';
-  const isFreeTrial = enquiryType === 'Free trial';
+  const courseBadges = course ? getCourseBadges(course) : [];
+  const isDemo = enquiryType === 'Demo' || enquiryType === 'Free trial';
   const kitName = preselectedKitName?.trim() || '';
 
   usePageSeo({
-    title: isFreeTrial
+    title: isDemo
       ? course
-        ? `Book a free ${course.title} trial – Topper Shiksha`
-        : 'Book a free trial – Topper Shiksha'
+        ? `Book a Demo for ${course.title} – Topper Shiksha`
+        : 'Book a Demo – Topper Shiksha'
       : kitName
       ? `Enquire for ${kitName} – Topper Shiksha`
       : course
       ? `Enquire for ${course.title} – Topper Shiksha`
       : 'Enroll or Enquire – Topper Shiksha',
-    description: isFreeTrial
-      ? 'Book a free live trial class with Topper Shiksha and pick a preferred slot for your child.'
+    description: isDemo
+      ? 'Book a live Demo session with Topper Shiksha and pick a preferred slot for your child.'
       : kitName
       ? `Submit an enquiry for ${kitName} from Topper Shiksha.`
       : course
@@ -45,18 +52,18 @@ export function EnrolPage({
       : 'Submit an enquiry or enrollment request for Topper Shiksha skill courses.',
   });
 
-  const formHeading = isFreeTrial
+  const formHeading = isDemo
     ? course
-      ? `Book a free ${course.title} trial`
-      : 'Book a free trial class'
+      ? `Book a ${course.title} Demo`
+      : 'Book a Demo session'
     : kitName
     ? `${kitName} enquiry`
     : course
     ? `${course.title} enrollment enquiry`
     : 'Student enrollment enquiry';
 
-  const formSubmitLabel = isFreeTrial
-    ? 'Book a free trial'
+  const formSubmitLabel = isDemo
+    ? 'Book a Demo'
     : kitName
     ? 'Submit kit enquiry'
     : course
@@ -78,10 +85,10 @@ export function EnrolPage({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
           <div className="lg:col-span-5">
             <p className="inline-flex items-center gap-2 text-sm font-bold text-accent-text uppercase tracking-wide">
-              {isFreeTrial && <CalendarCheck className="h-4 w-4" aria-hidden="true" />}
+              {isDemo && <CalendarCheck className="h-4 w-4" aria-hidden="true" />}
               <span>
-                {isFreeTrial
-                  ? 'Free Trial'
+                {isDemo
+                  ? 'Demo Session'
                   : kitName
                   ? 'Robotics Kit Enquiry'
                   : course
@@ -90,10 +97,10 @@ export function EnrolPage({
               </span>
             </p>
             <h1 className="mt-2 text-3xl sm:text-4xl font-bold text-primary leading-tight">
-              {isFreeTrial
+              {isDemo
                 ? course
-                  ? `Book a free ${course.title} trial`
-                  : 'Book a free trial'
+                  ? `Book a Demo for ${course.title}`
+                  : 'Book a Demo'
                 : kitName
                 ? `Enquire about ${kitName}`
                 : course
@@ -101,8 +108,8 @@ export function EnrolPage({
                 : 'Reserve your child’s batch enquiry'}
             </h1>
             <p className="mt-3 text-base text-ink-muted leading-relaxed">
-              {isFreeTrial
-                ? 'Pick a convenient time and try a live interactive class with no payment required.'
+              {isDemo
+                ? 'Pick a convenient time to experience a live interactive Demo class.'
                 : 'No payment on this form. Our team will share details and availability.'}
             </p>
 
@@ -116,17 +123,24 @@ export function EnrolPage({
             {course && (
               <div className="mt-6 rounded-2xl bg-surface border border-rule p-6 shadow-soft">
                 <p className="text-sm font-semibold text-success-dark">Selected course</p>
-                <p className="mt-1 text-xl font-bold text-ink">{course.title}</p>
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                  <p className="text-xl font-bold text-ink">{course.title}</p>
+                  {courseBadges.map((badge) => (
+                    <span
+                      key={badge}
+                      className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[10px] font-bold uppercase tracking-wide ${getBadgeClassName(badge)}`}
+                    >
+                      {badge}
+                    </span>
+                  ))}
+                </div>
                 <p className="mt-1 text-sm font-medium text-ink-muted tabular-nums">
                   {course.classRange}
                   {ageGroup ? ` · ${ageGroup}` : ''}
-                  {` · ${course.sessionsLabel}`}
                 </p>
-                {course.outcomeSummary && (
-                  <p className="mt-2 text-sm text-ink-muted leading-snug line-clamp-2">
-                    {course.outcomeSummary}
-                  </p>
-                )}
+                <p className="mt-2 text-sm font-medium text-ink-muted leading-snug tabular-nums">
+                  {COURSE_SESSIONS_LABEL} · {COURSE_MODE_DISPLAY}
+                </p>
               </div>
             )}
 
@@ -145,8 +159,8 @@ export function EnrolPage({
               enquiryType={enquiryType}
               heading={formHeading}
               subtext={
-                isFreeTrial
-                  ? 'Two quick steps to request a free live trial slot.'
+                isDemo
+                  ? 'Two quick steps to request a live Demo session slot.'
                   : kitName
                   ? 'Two quick steps to ask about this kit.'
                   : 'Two quick steps to get matching batch timings.'

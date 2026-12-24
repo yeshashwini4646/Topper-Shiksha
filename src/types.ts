@@ -35,6 +35,8 @@ export interface CourseItem {
   imageAlt?: string;
   illustrationVariant?: 'vedic' | 'design' | 'web';
   accentColor: 'marigold' | 'leaf' | 'coral' | 'ink';
+  badges?: string[];
+  gradeGroupId?: 'grade-1-2' | 'grade-3-5' | 'grade-6-9';
   skillsGained: string[];
   sessionPlan: SessionModule[];
   sampleProjects: {
@@ -76,6 +78,7 @@ export interface GalleryItem {
   category: string;
   src: string;
   alt: string;
+  showOnHome?: boolean;
   durationLabel?: string;
   videoUrl?: string;
 }
@@ -96,7 +99,7 @@ export interface SummerCampTrack {
 }
 
 export type EnquiryStatus = 'New' | 'Contacted' | 'Enrolled' | 'Closed';
-export type EnquiryType = 'General' | 'Free trial';
+export type EnquiryType = 'General' | 'Demo' | 'Free trial';
 export type FeeStatus = 'Pending' | 'Partial' | 'Paid';
 
 export interface ManagedCourse extends CourseItem {
@@ -233,4 +236,31 @@ export interface SchoolRegistrationRecord {
   updatedAtMs: number;
 }
 
+export type TrainerAvailability =
+  | 'Weekdays'
+  | 'Weekends'
+  | 'Both Weekdays & Weekends'
+  | 'Full-time'
+  | 'Part-time / Hourly';
 
+export type TrainerRegistrationStatus = 'New' | 'Contacted' | 'Selected' | 'Rejected';
+
+export interface TrainerRegistrationRecord {
+  id: string;
+  fullName: string;
+  phone: string;
+  email: string;
+  city: string;
+  qualification: string;
+  experienceYears: number;
+  subjects: string[];
+  gradesPreferred: string[];
+  availability: TrainerAvailability;
+  resumeUrl: string;
+  message: string;
+  consent: boolean;
+  status: TrainerRegistrationStatus;
+  notes: string;
+  createdAtMs: number;
+  updatedAtMs: number;
+}

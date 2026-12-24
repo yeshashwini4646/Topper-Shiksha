@@ -145,6 +145,11 @@ export function Footer({ onNavigate }: FooterProps) {
                   </a>
                 </li>
                 <li>
+                  <a href="/#classes" onClick={(e) => handleLink(e, '/', 'classes')} className="hover:text-primary transition-colors inline-flex items-center min-h-[32px]">
+                    Classes
+                  </a>
+                </li>
+                <li>
                   <a href="/courses" onClick={(e) => handleLink(e, '/courses')} className="hover:text-primary transition-colors inline-flex items-center min-h-[32px]">
                     Courses
                   </a>
@@ -172,6 +177,11 @@ export function Footer({ onNavigate }: FooterProps) {
                 <li>
                   <a href="/school-registration" onClick={(e) => handleLink(e, '/school-registration')} className="hover:text-primary transition-colors inline-flex items-center min-h-[32px]">
                     School Registration
+                  </a>
+                </li>
+                <li>
+                  <a href="/trainer-registration" onClick={(e) => handleLink(e, '/trainer-registration')} className="hover:text-primary transition-colors inline-flex items-center min-h-[32px]">
+                    Trainer Registration
                   </a>
                 </li>
               </ul>

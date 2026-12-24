@@ -9,39 +9,20 @@ const COURSE_GALLERY_IDS = new Set([
   'site-webdev',
 ]);
 
-const COURSE_GALLERY_TITLES = new Set([
-  'robotics',
-  'robotics course',
-  'stem',
-  'stem course',
-  'vedic maths',
-  'vedic maths course',
-  'python',
-  'python coding',
-  'python coding course',
-  'design & animation',
-  'design & animation course',
-  'design and animation',
-  'design and animation course',
-  'web development',
-  'web development course',
-]);
-
 export function isCourseGalleryItem(
-  item: Pick<GalleryItem, 'id' | 'title' | 'category'>
+  item: Pick<GalleryItem, 'id'>
 ): boolean {
-  const category = (item.category || '').trim().toLowerCase();
-  if (category === 'course' || category === 'courses') {
-    return true;
-  }
-
   const id = (item.id || '').trim().toLowerCase();
-  if (COURSE_GALLERY_IDS.has(id)) {
-    return true;
-  }
+  return COURSE_GALLERY_IDS.has(id);
+}
 
-  const title = (item.title || '').trim().toLowerCase();
-  return COURSE_GALLERY_TITLES.has(title);
+export function isShownOnHome(
+  item: Pick<GalleryItem, 'id' | 'showOnHome'>
+): boolean {
+  if (typeof item.showOnHome === 'boolean') {
+    return item.showOnHome;
+  }
+  return !isCourseGalleryItem(item);
 }
 
 export function isAwardGalleryItem(

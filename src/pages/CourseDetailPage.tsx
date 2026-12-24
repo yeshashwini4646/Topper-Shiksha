@@ -5,7 +5,6 @@ import {
   Calendar,
   CalendarCheck,
   ChevronDown,
-  Clock,
   Layers,
   MessageCircle,
   MonitorSmartphone,
@@ -13,7 +12,16 @@ import {
 import { buildWhatsAppUrl, HOME_FAQS } from '../data/siteData';
 import { CourseItem } from '../types';
 import { CourseVisual } from '../components/CourseVisual';
-import { getAgeGroupLabel } from '../utils/courseMeta';
+import {
+  CONTACT_DETAILS_TEXT,
+  COURSE_MODE_DISPLAY,
+  COURSE_OVERVIEW_DEFAULT,
+  COURSE_SESSIONS_LABEL,
+  getAgeGroupLabel,
+  getBadgeClassName,
+  getCourseBadges,
+  LEGACY_OVERVIEW_DEFAULT,
+} from '../utils/courseMeta';
 import { getCourseWhatsAppMessage } from '../utils/whatsapp';
 import { usePageSeo } from '../utils/seo';
 
@@ -21,33 +29,41 @@ interface CourseDetailPageProps {
   course: CourseItem;
   onNavigate: (path: string) => void;
   onEnrol: (courseSlug: string) => void;
-  onBookTrial: (courseSlug: string) => void;
+  onBookDemo: (course: CourseItem) => void;
 }
 
-const COURSE_HERO_TINT: Record<string, string> = {
-  robotics: 'bg-course-robotics border-course-robotics-border',
-  stem: 'bg-course-stem border-course-stem-border',
-  'vedic-maths': 'bg-course-vedic border-course-vedic-border',
-  'python-coding': 'bg-course-python border-course-python-border',
-  'design-animation': 'bg-course-design border-course-design-border',
-  'web-development': 'bg-course-web border-course-web-border',
+const ACCENT_HERO_TINT: Record<CourseItem['accentColor'], string> = {
+  marigold: 'bg-course-vedic border-course-vedic-border',
+  leaf: 'bg-course-stem border-course-stem-border',
+  coral: 'bg-course-design border-course-design-border',
+  ink: 'bg-tint border-rule',
 };
 
 export function CourseDetailPage({
   course,
   onNavigate,
   onEnrol,
-  onBookTrial,
+  onBookDemo,
 }: CourseDetailPageProps) {
+  const badges = getCourseBadges(course);
+  const ageGroup = getAgeGroupLabel(course.classes, course.classRange);
+  const heroTint = ACCENT_HERO_TINT[course.accentColor] || 'bg-tint border-rule';
+
   usePageSeo({
     title: `${course.title} (${course.classRange}) – Topper Shiksha`,
-    description: `${course.outcomeSummary} View session plan, sample projects, and batch timings.`,
+    description: `${course.title} for ${course.classRange}${badges.length > 0 ? ` (${badges.join(', ')})` : ''}. ${COURSE_SESSIONS_LABEL}. ${COURSE_MODE_DISPLAY}.`,
   });
 
   const combinedFaqs = [...course.faqs, HOME_FAQS[4]];
   const [openFaq, setOpenFaq] = useState<number | null>(0);
-  const heroTint = COURSE_HERO_TINT[course.slug] || 'bg-tint border-rule';
-  const ageGroup = getAgeGroupLabel(course.classes, course.classRange);
+
+  const overviewText =
+    !course.overview?.trim() || course.overview.trim() === LEGACY_OVERVIEW_DEFAULT
+      ? COURSE_OVERVIEW_DEFAULT
+      : course.overview;
+  const hasSessionPlan = course.sessionPlan.length > 0;
+  const hasProjects = course.sampleProjects.length > 0;
+  const hasTimings = course.batchTimings.length > 0;
 
   return (
     <div className="bg-background pb-20 md:pb-0">
@@ -64,55 +80,52 @@ export function CourseDetailPage({
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
             <div className="lg:col-span-7">
-              <p className="text-base font-semibold text-success-dark tabular-nums">
-                {course.interest} · {course.classRange}
-                {ageGroup ? ` · ${ageGroup}` : ''} · {course.modeLabel}
-              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-base font-semibold text-success-dark tabular-nums">
+                  {course.classRange}
+                  {ageGroup ? ` · ${ageGroup}` : ''}
+                </p>
+                {badges.map((badge) => (
+                  <span
+                    key={badge}
+                    className={`inline-flex items-center px-2.5 py-0.5 rounded-md border text-xs font-bold uppercase tracking-wide ${getBadgeClassName(badge)}`}
+                  >
+                    {badge}
+                  </span>
+                ))}
+              </div>
               <h1 className="mt-2 text-4xl sm:text-5xl font-bold text-primary leading-tight">
                 {course.title}
               </h1>
-              <p className="mt-4 text-base sm:text-lg text-ink-muted leading-relaxed max-w-[56ch] line-clamp-2">
-                {course.outcomeSummary || course.overview}
+              <p className="mt-4 text-base sm:text-lg text-ink-muted leading-relaxed max-w-[56ch]">
+                {overviewText}
               </p>
 
-              <dl className="mt-8 grid grid-cols-2 sm:grid-cols-3 gap-6 border-t border-ink/10 pt-6">
-                <div className="flex items-start gap-2.5">
-                  <Layers className="h-5 w-5 text-primary shrink-0 mt-0.5" aria-hidden="true" />
-                  <div>
-                    <dt className="text-sm font-medium text-ink-muted">Sessions</dt>
-                    <dd className="mt-0.5 text-base font-bold text-ink tabular-nums">
-                      {course.sessionsLabel}
-                    </dd>
-                  </div>
+              <dl className="mt-8 grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 border-t border-ink/10 pt-6">
+                <div className="flex items-center gap-2.5">
+                  <Layers className="h-5 w-5 text-primary shrink-0" aria-hidden="true" />
+                  <dt className="sr-only">Sessions</dt>
+                  <dd className="text-base font-bold text-ink tabular-nums">
+                    {COURSE_SESSIONS_LABEL}
+                  </dd>
                 </div>
-                <div className="flex items-start gap-2.5">
-                  <Clock className="h-5 w-5 text-primary shrink-0 mt-0.5" aria-hidden="true" />
-                  <div>
-                    <dt className="text-sm font-medium text-ink-muted">Class length</dt>
-                    <dd className="mt-0.5 text-base font-bold text-ink tabular-nums">
-                      {course.durationLabel}
-                    </dd>
-                  </div>
-                </div>
-                <div className="col-span-2 sm:col-span-1 flex items-start gap-2.5">
-                  <MonitorSmartphone className="h-5 w-5 text-primary shrink-0 mt-0.5" aria-hidden="true" />
-                  <div>
-                    <dt className="text-sm font-medium text-ink-muted">Mode</dt>
-                    <dd className="mt-0.5 text-base font-bold text-ink">
-                      {course.modeLabel}
-                    </dd>
-                  </div>
+                <div className="flex items-center gap-2.5">
+                  <MonitorSmartphone className="h-5 w-5 text-primary shrink-0" aria-hidden="true" />
+                  <dt className="sr-only">Mode</dt>
+                  <dd className="text-base font-bold text-ink">
+                    {COURSE_MODE_DISPLAY}
+                  </dd>
                 </div>
               </dl>
 
               <div className="mt-8 flex flex-wrap gap-3 sm:gap-4">
                 <button
                   type="button"
-                  onClick={() => onBookTrial(course.slug)}
+                  onClick={() => onBookDemo(course)}
                   className="btn-primary min-h-[48px]"
                 >
                   <CalendarCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>Book a free trial</span>
+                  <span>Book a Demo Session</span>
                 </button>
                 <button
                   type="button"
@@ -148,50 +161,57 @@ export function CourseDetailPage({
           <div className="lg:col-span-8 space-y-12">
             <div>
               <h2 className="text-2xl sm:text-3xl font-bold text-ink">
-                Session-by-session plan
+                Syllabus &amp; session plan
               </h2>
-              <p className="mt-2 text-base text-ink-muted">
-                Outline adapts to the student group pace.
-              </p>
-              <ol className="mt-6 divide-y divide-rule rounded-2xl bg-surface border border-rule shadow-soft">
-                {course.sessionPlan.map((mod) => (
-                  <li key={mod.sessionNumber} className="p-6 flex flex-col sm:flex-row sm:gap-6">
-                    <span className="text-base font-bold text-highlight-text tabular-nums shrink-0 sm:w-32">
-                      Sessions {mod.sessionNumber}
-                    </span>
-                    <div>
-                      <h3 className="text-lg font-bold text-ink leading-snug">
-                        {mod.title}
-                      </h3>
-                      <p className="mt-2 text-base text-ink-muted leading-relaxed">
-                        {mod.summary}
-                      </p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
+              {hasSessionPlan ? (
+                <ol className="mt-6 divide-y divide-rule rounded-2xl bg-surface border border-rule shadow-soft">
+                  {course.sessionPlan.map((mod) => (
+                    <li key={mod.sessionNumber} className="p-6 flex flex-col sm:flex-row sm:gap-6">
+                      <span className="text-base font-bold text-highlight-text tabular-nums shrink-0 sm:w-32">
+                        Sessions {mod.sessionNumber}
+                      </span>
+                      <div>
+                        <h3 className="text-lg font-bold text-ink leading-snug">
+                          {mod.title}
+                        </h3>
+                        <p className="mt-2 text-base text-ink-muted leading-relaxed">
+                          {mod.summary}
+                        </p>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <div className="mt-4 rounded-2xl bg-surface border border-rule p-6 shadow-soft">
+                  <p className="text-base text-ink-muted leading-relaxed">
+                    {CONTACT_DETAILS_TEXT}
+                  </p>
+                </div>
+              )}
             </div>
 
-            <div>
-              <h2 className="text-2xl sm:text-3xl font-bold text-ink">
-                Sample student projects
-              </h2>
-              <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-6">
-                {course.sampleProjects.map((project) => (
-                  <div
-                    key={project.title}
-                    className="p-6 rounded-2xl bg-tint border border-rule"
-                  >
-                    <h3 className="text-xl font-bold text-ink">
-                      {project.title}
-                    </h3>
-                    <p className="mt-2 text-base text-ink-muted leading-relaxed">
-                      {project.description}
-                    </p>
-                  </div>
-                ))}
+            {hasProjects && (
+              <div>
+                <h2 className="text-2xl sm:text-3xl font-bold text-ink">
+                  Sample student projects
+                </h2>
+                <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-6">
+                  {course.sampleProjects.map((project) => (
+                    <div
+                      key={project.title}
+                      className="p-6 rounded-2xl bg-tint border border-rule"
+                    >
+                      <h3 className="text-xl font-bold text-ink">
+                        {project.title}
+                      </h3>
+                      <p className="mt-2 text-base text-ink-muted leading-relaxed">
+                        {project.description}
+                      </p>
+                    </div>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
 
             <div>
               <h2 className="text-2xl sm:text-3xl font-bold text-ink">
@@ -232,41 +252,57 @@ export function CourseDetailPage({
 
           <aside className="lg:col-span-4 lg:sticky lg:top-24">
             <div className="rounded-2xl bg-surface border border-rule p-6 shadow-soft">
-              <p className="text-sm font-semibold text-success-dark tabular-nums">
-                {course.classRange}
-                {ageGroup ? ` · ${ageGroup}` : ''}
-              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-sm font-semibold text-success-dark tabular-nums">
+                  {course.classRange}
+                  {ageGroup ? ` · ${ageGroup}` : ''}
+                </p>
+                {badges.map((badge) => (
+                  <span
+                    key={badge}
+                    className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[10px] font-bold uppercase tracking-wide ${getBadgeClassName(badge)}`}
+                  >
+                    {badge}
+                  </span>
+                ))}
+              </div>
               <p className="mt-1 font-[var(--font-heading)] text-2xl font-bold text-ink leading-tight">
                 {course.title}
               </p>
-              <p className="mt-1 text-sm text-ink-muted tabular-nums">
-                {course.sessionsLabel} · {course.durationLabel}
+              <p className="mt-1 text-sm font-medium text-ink-muted tabular-nums">
+                {COURSE_SESSIONS_LABEL} · {COURSE_MODE_DISPLAY}
               </p>
 
               <div className="mt-6 pt-6 border-t border-rule">
                 <h3 className="text-lg font-bold text-ink flex items-center gap-2">
                   <Calendar className="h-5 w-5 text-success-dark" aria-hidden="true" />
-                  <span>Sample batch timings</span>
+                  <span>Batch timings</span>
                 </h3>
-                <ul className="mt-4 space-y-4">
-                  {course.batchTimings.map((batch) => (
-                    <li key={batch.label} className="text-base">
-                      <p className="font-bold text-ink">{batch.label}</p>
-                      <p className="text-ink-muted">{batch.schedule}</p>
-                      <p className="text-sm text-success-dark font-semibold">{batch.mode}</p>
-                    </li>
-                  ))}
-                </ul>
+                {hasTimings ? (
+                  <ul className="mt-4 space-y-4">
+                    {course.batchTimings.map((batch) => (
+                      <li key={batch.label} className="text-base">
+                        <p className="font-bold text-ink">{batch.label}</p>
+                        <p className="text-ink-muted">{batch.schedule}</p>
+                        <p className="text-sm text-success-dark font-semibold">{batch.mode}</p>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-3 text-base text-ink-muted">
+                    {CONTACT_DETAILS_TEXT}
+                  </p>
+                )}
               </div>
 
               <div className="mt-6 flex flex-col gap-3">
                 <button
                   type="button"
-                  onClick={() => onBookTrial(course.slug)}
+                  onClick={() => onBookDemo(course)}
                   className="w-full btn-primary min-h-[48px]"
                 >
                   <CalendarCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>Book a free trial</span>
+                  <span>Book a Demo Session</span>
                 </button>
                 <button
                   type="button"

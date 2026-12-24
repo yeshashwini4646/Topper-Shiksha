@@ -38,7 +38,23 @@ import type {
   SchoolBoard,
   SchoolRegistrationRecord,
   SchoolRegistrationStatus,
+  TrainerAvailability,
+  TrainerRegistrationRecord,
+  TrainerRegistrationStatus,
 } from '../types';
+import {
+  COURSE_MODE_LABEL,
+  COURSE_OVERVIEW_DEFAULT,
+  COURSE_SESSION_COUNT,
+  COURSE_SESSIONS_LABEL,
+  getCourseBadges,
+  getCourseGradeGroup,
+  hasLegacyCourseFormat,
+  isLegacyCourse,
+  LEGACY_OVERVIEW_DEFAULT,
+  CONTACT_DETAILS_TEXT,
+  COURSE_MODE_DISPLAY,
+} from '../utils/courseMeta';
 import { parseYouTubeUrl } from '../utils/youtube';
 import {
   db,
@@ -67,21 +83,28 @@ function assertSafeOptionalImageUrl(raw: string | undefined, label: string): str
 }
 
 function mapCourseDoc(id: string, data: Record<string, unknown>): ManagedCourse {
+  const highlightLine = String(data.highlightLine || '');
+  const classRange = String(data.classRange || '');
+  const classes = Array.isArray(data.classes) ? data.classes.map(Number) : [];
+  const badges = getCourseBadges({ highlightLine });
+  const gradeGroupId = getCourseGradeGroup({ classRange, classes }) || undefined;
   return {
     id,
     slug: String(data.slug || id),
     title: String(data.title || ''),
     interest: (data.interest as InterestCategory) || 'Robotics & Electronics',
-    classRange: String(data.classRange || ''),
-    classes: Array.isArray(data.classes) ? data.classes.map(Number) : [],
-    sessionsLabel: String(data.sessionsLabel || ''),
-    sessionCount: Number(data.sessionCount || 1),
-    durationLabel: String(data.durationLabel || ''),
-    modeLabel: String(data.modeLabel || ''),
-    feeLabel: String(data.feeLabel || ''),
-    feeNote: String(data.feeNote || ''),
+    classRange,
+    classes,
+    gradeGroupId,
+    badges,
+    sessionsLabel: COURSE_SESSIONS_LABEL,
+    sessionCount: COURSE_SESSION_COUNT,
+    durationLabel: '',
+    modeLabel: COURSE_MODE_LABEL,
+    feeLabel: '',
+    feeNote: '',
     outcomeSummary: String(data.outcomeSummary || ''),
-    highlightLine: String(data.highlightLine || ''),
+    highlightLine,
     overview: String(data.overview || ''),
     image: typeof data.image === 'string' && data.image ? data.image : undefined,
     imageAlt: typeof data.imageAlt === 'string' ? data.imageAlt : undefined,
@@ -108,6 +131,7 @@ function mapGalleryDoc(id: string, data: Record<string, unknown>): ManagedGaller
     src: String(data.src || ''),
     storagePath: typeof data.storagePath === 'string' && data.storagePath ? data.storagePath : undefined,
     alt: String(data.alt || ''),
+    showOnHome: typeof data.showOnHome === 'boolean' ? data.showOnHome : undefined,
     order: Number(data.order ?? 0),
     createdAtMs: toMillis(data.createdAt),
     updatedAtMs: toMillis(data.updatedAt),
@@ -187,7 +211,8 @@ function mapEnquiryDoc(id: string, data: Record<string, unknown>): EnquiryRecord
     preferredBatchTime: String(data.preferredBatchTime || ''),
     message: String(data.message || ''),
     consent: Boolean(data.consent),
-    enquiryType: data.enquiryType === 'Free trial' ? 'Free trial' : 'General',
+    enquiryType:
+      data.enquiryType === 'Demo' || data.enquiryType === 'Free trial' ? 'Demo' : 'General',
     status: (data.status as EnquiryStatus) || 'New',
     notes: String(data.notes || ''),
     registrationId: typeof data.registrationId === 'string' && data.registrationId ? data.registrationId : undefined,
@@ -248,6 +273,55 @@ function mapSchoolRegistrationDoc(
       ? data.programs.map(String).filter(Boolean).slice(0, 20)
       : [],
     message: String(data.message || ''),
+    status,
+    notes: String(data.notes || ''),
+    createdAtMs: toMillis(data.createdAt),
+    updatedAtMs: toMillis(data.updatedAt),
+  };
+}
+
+const TRAINER_AVAILABILITIES: TrainerAvailability[] = [
+  'Weekdays',
+  'Weekends',
+  'Both Weekdays & Weekends',
+  'Full-time',
+  'Part-time / Hourly',
+];
+
+function mapTrainerRegistrationDoc(
+  id: string,
+  data: Record<string, unknown>
+): TrainerRegistrationRecord {
+  const rawAvail = String(data.availability || 'Both Weekdays & Weekends');
+  const availability: TrainerAvailability = TRAINER_AVAILABILITIES.includes(
+    rawAvail as TrainerAvailability
+  )
+    ? (rawAvail as TrainerAvailability)
+    : 'Both Weekdays & Weekends';
+  const rawStatus = String(data.status || 'New');
+  const status: TrainerRegistrationStatus =
+    rawStatus === 'Contacted' || rawStatus === 'Selected' || rawStatus === 'Rejected'
+      ? rawStatus
+      : 'New';
+  const rawResume = String(data.resumeUrl || '').trim();
+  return {
+    id,
+    fullName: String(data.fullName || ''),
+    phone: String(data.phone || ''),
+    email: String(data.email || ''),
+    city: String(data.city || ''),
+    qualification: String(data.qualification || ''),
+    experienceYears: Number(data.experienceYears ?? 0),
+    subjects: Array.isArray(data.subjects)
+      ? data.subjects.map(String).filter(Boolean).slice(0, 35)
+      : [],
+    gradesPreferred: Array.isArray(data.gradesPreferred)
+      ? data.gradesPreferred.map(String).filter(Boolean).slice(0, 3)
+      : [],
+    availability,
+    resumeUrl: /^https:\/\//i.test(rawResume) ? rawResume : '',
+    message: String(data.message || ''),
+    consent: Boolean(data.consent),
     status,
     notes: String(data.notes || ''),
     createdAtMs: toMillis(data.createdAt),
@@ -360,7 +434,8 @@ export async function submitPublicEnquiry(input: SubmitEnquiryInput): Promise<st
     preferredBatchTime: clamp(input.preferredBatchTime, 120),
     message: clamp(input.message, 1000),
     consent: Boolean(input.consent),
-    enquiryType: input.enquiryType === 'Free trial' ? 'Free trial' : 'General',
+    enquiryType:
+      input.enquiryType === 'Demo' || input.enquiryType === 'Free trial' ? 'Demo' : 'General',
     status: 'New',
     notes: '',
     createdAt: serverTimestamp(),
@@ -433,6 +508,88 @@ export async function submitSchoolRegistration(
     classes: cleanClasses,
     programs: cleanPrograms,
     message: clamp(input.message, 1000),
+    status: 'New',
+    notes: '',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  try {
+    const ref = await addDoc(collection(db, path), payload);
+    return ref.id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+// -----------------------------------------------------------------------------
+// PUBLIC WRITE-ONLY TRAINER REGISTRATION SUBMISSION
+// -----------------------------------------------------------------------------
+export interface SubmitTrainerRegistrationInput {
+  fullName: string;
+  phone: string;
+  email: string;
+  city: string;
+  qualification: string;
+  experienceYears: number;
+  subjects: string[];
+  gradesPreferred: string[];
+  availability: TrainerAvailability;
+  resumeUrl: string;
+  message: string;
+  consent: boolean;
+}
+
+export async function submitTrainerRegistration(
+  input: SubmitTrainerRegistrationInput
+): Promise<string> {
+  const path = 'trainerRegistrations';
+  const normalizedPhone = normalizeIndianPhone(input.phone);
+  if (!/^[6-9]\d{9}$/.test(normalizedPhone)) {
+    throw new Error('Enter a valid 10-digit Indian mobile number (starts with 6–9).');
+  }
+  const cleanEmail = clamp(input.email, 160).toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    throw new Error('Enter a valid email address.');
+  }
+  if (!input.consent) {
+    throw new Error('Consent to be contacted is required.');
+  }
+
+  const cleanSubjects = Array.from(
+    new Set(input.subjects.map((s) => clamp(s, 120)).filter(Boolean))
+  ).slice(0, 35);
+
+  const allowedGrades = ['Grade 1 & 2', 'Grade 3–5', 'Grade 6–9'];
+  const cleanGrades = Array.from(
+    new Set(input.gradesPreferred.filter((g) => allowedGrades.includes(g)))
+  ).slice(0, 3);
+
+  const cleanResume = clamp(input.resumeUrl, 500);
+  if (!cleanResume) {
+    throw new Error('Resume link is required.');
+  }
+  if (!/^https:\/\/\S+/i.test(cleanResume)) {
+    throw new Error('Resume link must be a valid https:// link.');
+  }
+
+  const expNum = Math.round(
+    Math.max(0, Math.min(50, Number(input.experienceYears) || 0)) * 10
+  ) / 10;
+
+  const payload: Record<string, unknown> = {
+    fullName: clamp(input.fullName, 100),
+    phone: normalizedPhone,
+    email: cleanEmail,
+    city: clamp(input.city, 100),
+    qualification: clamp(input.qualification, 120),
+    experienceYears: expNum,
+    subjects: cleanSubjects,
+    gradesPreferred: cleanGrades,
+    availability: input.availability,
+    resumeUrl: cleanResume,
+    message: clamp(input.message, 1000),
+    consent: true,
     status: 'New',
     notes: '',
     createdAt: serverTimestamp(),
@@ -552,6 +709,43 @@ export async function deleteSchoolRegistrationAdmin(id: string): Promise<void> {
   const path = `schoolRegistrations/${id}`;
   try {
     await deleteDoc(doc(db, 'schoolRegistrations', id));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function fetchAllTrainerRegistrationsAdmin(): Promise<TrainerRegistrationRecord[]> {
+  const path = 'trainerRegistrations';
+  try {
+    const snap = await getDocs(query(collection(db, path), limit(250)));
+    return snap.docs
+      .map((d) => mapTrainerRegistrationDoc(d.id, d.data() as Record<string, unknown>))
+      .sort((a, b) => b.createdAtMs - a.createdAtMs);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function updateTrainerRegistrationAdmin(
+  id: string,
+  updates: { status: TrainerRegistrationStatus; notes: string }
+): Promise<void> {
+  const path = `trainerRegistrations/${id}`;
+  try {
+    await updateDoc(doc(db, 'trainerRegistrations', id), {
+      status: updates.status,
+      notes: clamp(updates.notes, 2000),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteTrainerRegistrationAdmin(id: string): Promise<void> {
+  const path = `trainerRegistrations/${id}`;
+  try {
+    await deleteDoc(doc(db, 'trainerRegistrations', id));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
@@ -745,12 +939,12 @@ export async function saveCourseAdmin(
     interest: input.interest,
     classRange: clamp(input.classRange, 40),
     classes: input.classes.slice(0, 12),
-    sessionsLabel: clamp(input.sessionsLabel, 50),
-    sessionCount: Math.max(1, Math.min(200, Math.round(Number(input.sessionCount) || 1))),
-    durationLabel: clamp(input.durationLabel, 60),
-    modeLabel: clamp(input.modeLabel, 60),
-    feeLabel: clamp(input.feeLabel, 60),
-    feeNote: clamp(input.feeNote, 300),
+    sessionsLabel: clamp(input.sessionsLabel || COURSE_SESSIONS_LABEL, 50),
+    sessionCount: Math.max(1, Math.min(200, Math.round(Number(input.sessionCount) || COURSE_SESSION_COUNT))),
+    durationLabel: '',
+    modeLabel: clamp(input.modeLabel || COURSE_MODE_LABEL, 60),
+    feeLabel: '',
+    feeNote: '',
     outcomeSummary: clamp(input.outcomeSummary, 400),
     highlightLine: clamp(input.highlightLine, 200),
     overview: clamp(input.overview, 2000),
@@ -806,10 +1000,18 @@ export async function deleteCourseAdmin(slug: string): Promise<void> {
 // -----------------------------------------------------------------------------
 export async function uploadGalleryImageAdmin(
   file: File,
-  meta: { title: string; caption: string; category: string; alt: string; order: number },
+  meta: {
+    title: string;
+    caption: string;
+    category: string;
+    alt: string;
+    order: number;
+    showOnHome?: boolean;
+  },
   onStatus?: (message: string) => void
 ): Promise<ManagedGalleryItem> {
   const uploaded = await uploadImageToCloudinary(file, 'gallery', { onStatus });
+  const showOnHome = meta.showOnHome !== false;
 
   const fsPath = 'gallery';
   try {
@@ -821,6 +1023,7 @@ export async function uploadGalleryImageAdmin(
       src: uploaded.url,
       storagePath: uploaded.storagePath,
       alt: clamp(meta.alt || meta.title, 250),
+      showOnHome,
       order: Math.max(0, Math.min(10000, Math.round(meta.order))),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
@@ -835,6 +1038,7 @@ export async function uploadGalleryImageAdmin(
       src: uploaded.url,
       storagePath: uploaded.storagePath,
       alt: clamp(meta.alt || meta.title, 250),
+      showOnHome,
       order: Math.max(0, Math.min(10000, Math.round(meta.order))),
       createdAtMs: now,
       updatedAtMs: now,
@@ -871,6 +1075,21 @@ export async function updateGalleryCategoryAdmin(id: string, category: string): 
   try {
     await updateDoc(doc(db, 'gallery', id), {
       category: cleanCategory,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function updateGalleryShowOnHomeAdmin(
+  id: string,
+  showOnHome: boolean
+): Promise<void> {
+  const path = `gallery/${id}`;
+  try {
+    await updateDoc(doc(db, 'gallery', id), {
+      showOnHome: Boolean(showOnHome),
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
@@ -1264,14 +1483,97 @@ const SITE_GALLERY_IMPORT_ITEMS: {
   },
 ];
 
-export async function importDefaultCoursesAdmin(): Promise<{ added: number; skipped: number }> {
+export async function hideLegacyCoursesAdmin(): Promise<number> {
+  const path = 'courses';
+  try {
+    const existingSnap = await getDocs(query(collection(db, path), limit(100)));
+    const batch = writeBatch(db);
+    let hiddenCount = 0;
+
+    existingSnap.docs.forEach((d) => {
+      const data = d.data() as Record<string, unknown>;
+      const slug = String(data.slug || d.id);
+      if (isLegacyCourse({ slug }) && data.hidden !== true) {
+        batch.update(doc(db, path, d.id), {
+          hidden: true,
+          updatedAt: serverTimestamp(),
+        });
+        hiddenCount += 1;
+      }
+    });
+
+    if (hiddenCount > 0) {
+      await batch.commit();
+    }
+    return hiddenCount;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function importDefaultCoursesAdmin(): Promise<{
+  added: number;
+  updated: number;
+  skipped: number;
+  hiddenLegacy: number;
+}> {
   const path = 'courses';
   try {
     const existingSnap = await getDocs(query(collection(db, path), limit(100)));
     const existingIds = new Set(existingSnap.docs.map((d) => d.id));
     const batch = writeBatch(db);
     let added = 0;
+    let updated = 0;
     let skipped = 0;
+    let hiddenLegacy = 0;
+
+    // Hide old legacy courses (without deleting) and normalize existing active courses to the new format
+    existingSnap.docs.forEach((d) => {
+      const data = d.data() as Record<string, unknown>;
+      const slug = String(data.slug || d.id);
+      if (isLegacyCourse({ slug })) {
+        if (data.hidden !== true) {
+          batch.update(doc(db, path, d.id), {
+            hidden: true,
+            updatedAt: serverTimestamp(),
+          });
+          hiddenLegacy += 1;
+        }
+        return;
+      }
+
+      const rawOutcome = String(data.outcomeSummary || '');
+      const rawOverview = String(data.overview || '');
+      const needsFormatUpdate = hasLegacyCourseFormat({
+        sessionsLabel: String(data.sessionsLabel || ''),
+        sessionCount: Number(data.sessionCount || 0),
+        durationLabel: String(data.durationLabel || ''),
+        modeLabel: String(data.modeLabel || ''),
+        feeLabel: String(data.feeLabel || ''),
+        feeNote: String(data.feeNote || ''),
+        outcomeSummary: rawOutcome,
+        overview: rawOverview,
+      });
+      if (needsFormatUpdate) {
+        const updateFields: Record<string, unknown> = {
+          sessionsLabel: COURSE_SESSIONS_LABEL,
+          sessionCount: COURSE_SESSION_COUNT,
+          durationLabel: '',
+          modeLabel: COURSE_MODE_LABEL,
+          feeLabel: '',
+          feeNote: '',
+          updatedAt: serverTimestamp(),
+        };
+        if (!rawOutcome.trim() || rawOutcome.trim() === CONTACT_DETAILS_TEXT) {
+          updateFields.outcomeSummary = `${COURSE_SESSIONS_LABEL} · ${COURSE_MODE_DISPLAY}`;
+        }
+        if (!rawOverview.trim() || rawOverview.trim() === LEGACY_OVERVIEW_DEFAULT) {
+          updateFields.overview = COURSE_OVERVIEW_DEFAULT;
+        }
+        batch.update(doc(db, path, d.id), updateFields);
+        updated += 1;
+      }
+    });
 
     STARTER_COURSES.forEach((course, idx) => {
       if (existingIds.has(course.slug)) {
@@ -1284,12 +1586,12 @@ export async function importDefaultCoursesAdmin(): Promise<{ added: number; skip
         interest: course.interest,
         classRange: course.classRange,
         classes: course.classes,
-        sessionsLabel: course.sessionsLabel,
-        sessionCount: course.sessionCount,
-        durationLabel: course.durationLabel,
-        modeLabel: course.modeLabel,
-        feeLabel: course.feeLabel,
-        feeNote: course.feeNote,
+        sessionsLabel: COURSE_SESSIONS_LABEL,
+        sessionCount: COURSE_SESSION_COUNT,
+        durationLabel: '',
+        modeLabel: COURSE_MODE_LABEL,
+        feeLabel: '',
+        feeNote: '',
         outcomeSummary: course.outcomeSummary,
         highlightLine: course.highlightLine,
         overview: course.overview,
@@ -1309,10 +1611,10 @@ export async function importDefaultCoursesAdmin(): Promise<{ added: number; skip
       added += 1;
     });
 
-    if (added > 0) {
+    if (added > 0 || updated > 0 || hiddenLegacy > 0) {
       await batch.commit();
     }
-    return { added, skipped };
+    return { added, updated, skipped, hiddenLegacy };
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }
@@ -1416,6 +1718,29 @@ export async function importStarterCatalogAdmin(options: {
   return count;
 }
 
+export async function deleteLegacyCoursesAdmin(): Promise<number> {
+  const path = 'courses';
+  try {
+    const snap = await getDocs(query(collection(db, path), limit(100)));
+    const batch = writeBatch(db);
+    let count = 0;
+    for (const d of snap.docs) {
+      const data = d.data() as Record<string, unknown>;
+      const slug = String(data.slug || d.id);
+      if (isLegacyCourse({ slug })) {
+        batch.delete(d.ref);
+        count += 1;
+      }
+    }
+    if (count > 0) {
+      await batch.commit();
+    }
+    return count;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
 // -----------------------------------------------------------------------------
 // SAFE CSV EXPORT (prevents spreadsheet formula injection)
 // -----------------------------------------------------------------------------
@@ -1444,7 +1769,7 @@ export function downloadEnquiriesCsv(enquiries: EnquiryRecord[]): void {
 
   const rows = enquiries.map((item) => [
     new Date(item.createdAtMs).toISOString().slice(0, 10),
-    item.enquiryType === 'Free trial' ? 'Free trial' : 'General',
+    item.enquiryType === 'Demo' || item.enquiryType === 'Free trial' ? 'Demo' : 'General',
     item.status,
     item.childName,
     item.childClass,
@@ -1526,6 +1851,59 @@ export function downloadSchoolRegistrationsCsv(records: SchoolRegistrationRecord
   const link = document.createElement('a');
   link.href = url;
   link.download = `topper-shiksha-school-registrations-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+export function downloadTrainerRegistrationsCsv(records: TrainerRegistrationRecord[]): void {
+  const headers = [
+    'Date',
+    'Status',
+    'Full Name',
+    'Mobile',
+    'Email',
+    'City',
+    'Qualification',
+    'Experience (Years)',
+    'Grades Preferred',
+    'Subjects',
+    'Availability',
+    'Resume Link',
+    'Message',
+    'Admin Notes',
+  ];
+
+  const rows = records.map((item) => [
+    new Date(item.createdAtMs).toISOString().slice(0, 10),
+    item.status,
+    item.fullName,
+    item.phone,
+    item.email,
+    item.city,
+    item.qualification,
+    String(item.experienceYears),
+    item.gradesPreferred.join(', '),
+    item.subjects.join(', '),
+    item.availability,
+    item.resumeUrl,
+    item.message,
+    item.notes,
+  ]);
+
+  const csvContent =
+    '\uFEFF' +
+    [
+      headers.map(escapeCsvCell).join(','),
+      ...rows.map((r) => r.map(escapeCsvCell).join(',')),
+    ].join('\r\n');
+
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `topper-shiksha-trainer-registrations-${new Date().toISOString().slice(0, 10)}.csv`;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);

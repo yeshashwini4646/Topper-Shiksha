@@ -1,7 +1,11 @@
 import { ArrowRight, MessageCircle } from 'lucide-react';
 import { buildWhatsAppUrl } from '../data/siteData';
 import { CourseItem } from '../types';
-import { getAgeGroupLabel } from '../utils/courseMeta';
+import {
+  COURSE_MODE_DISPLAY,
+  COURSE_SESSIONS_LABEL,
+  getAgeGroupLabel,
+} from '../utils/courseMeta';
 import { getCourseWhatsAppMessage } from '../utils/whatsapp';
 import { CourseVisual } from './CourseVisual';
 
@@ -11,17 +15,15 @@ interface CourseCardProps {
   onEnquire: (slug: string) => void;
 }
 
-const COURSE_TINT_CLASSES: Record<string, string> = {
-  robotics: 'bg-course-robotics border-course-robotics-border',
-  stem: 'bg-course-stem border-course-stem-border',
-  'vedic-maths': 'bg-course-vedic border-course-vedic-border',
-  'python-coding': 'bg-course-python border-course-python-border',
-  'design-animation': 'bg-course-design border-course-design-border',
-  'web-development': 'bg-course-web border-course-web-border',
+const ACCENT_TINT_CLASSES: Record<string, string> = {
+  marigold: 'bg-course-vedic border-course-vedic-border',
+  leaf: 'bg-course-stem border-course-stem-border',
+  coral: 'bg-course-design border-course-design-border',
+  ink: 'bg-course-robotics border-course-robotics-border',
 };
 
 export function CourseCard({ course, onViewDetails, onEnquire }: CourseCardProps) {
-  const tintClasses = COURSE_TINT_CLASSES[course.slug] || 'bg-surface border-rule';
+  const tintClasses = ACCENT_TINT_CLASSES[course.accentColor] || 'bg-surface border-rule';
   const ageGroup = getAgeGroupLabel(course.classes, course.classRange);
   const descriptionText = course.outcomeSummary?.trim() || course.overview?.trim() || '';
 
@@ -65,13 +67,9 @@ export function CourseCard({ course, onViewDetails, onEnquire }: CourseCardProps
         </h3>
 
         <p className="mt-1 text-xs font-medium text-ink-muted tabular-nums">
-          <span>{course.sessionsLabel}</span>
-          {course.modeLabel && (
-            <>
-              <span aria-hidden="true" className="mx-1.5">·</span>
-              <span>{course.modeLabel}</span>
-            </>
-          )}
+          <span>{COURSE_SESSIONS_LABEL}</span>
+          <span aria-hidden="true" className="mx-1.5">·</span>
+          <span>{COURSE_MODE_DISPLAY}</span>
         </p>
 
         {/* Short 2-line course description */}

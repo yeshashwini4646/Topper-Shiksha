@@ -11,6 +11,8 @@ import {
 } from 'lucide-react';
 import {
   deleteCourseAdmin,
+  deleteLegacyCoursesAdmin,
+  hideLegacyCoursesAdmin,
   importDefaultCoursesAdmin,
   saveCourseAdmin,
   toggleCourseHiddenAdmin,
@@ -18,6 +20,18 @@ import {
 } from '../../lib/db';
 import { formatReadableError } from '../../lib/firebase';
 import { INTEREST_OPTIONS } from '../../data/siteData';
+import {
+  CONTACT_DETAILS_TEXT,
+  COURSE_MODE_DISPLAY,
+  COURSE_MODE_LABEL,
+  COURSE_OVERVIEW_DEFAULT,
+  COURSE_SESSION_COUNT,
+  COURSE_SESSIONS_LABEL,
+  getBadgeClassName,
+  getCourseBadges,
+  isLegacyCourse,
+  LEGACY_OVERVIEW_DEFAULT,
+} from '../../utils/courseMeta';
 import type { CourseItem, InterestCategory, ManagedCourse } from '../../types';
 
 interface AdminCoursesProps {
@@ -25,33 +39,31 @@ interface AdminCoursesProps {
   onChanged: () => Promise<void>;
 }
 
-const DEFAULT_CLASSES = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+const DEFAULT_CLASSES = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 function emptyCourse(nextOrder: number): CourseInput {
   return {
     slug: '',
     title: '',
     interest: 'Robotics & Electronics',
-    classRange: 'Classes 4–8',
-    classes: [4, 5, 6, 7, 8],
-    sessionsLabel: '16 Sessions',
-    sessionCount: 16,
-    durationLabel: '60 mins per session',
-    modeLabel: 'Online / Offline',
-    feeLabel: 'Contact for fee',
-    feeNote: 'Fee confirmed during admissions call.',
-    outcomeSummary: '',
+    classRange: 'Grade 3–5',
+    classes: [3, 4, 5],
+    sessionsLabel: COURSE_SESSIONS_LABEL,
+    sessionCount: COURSE_SESSION_COUNT,
+    durationLabel: '',
+    modeLabel: COURSE_MODE_LABEL,
+    feeLabel: '',
+    feeNote: '',
+    outcomeSummary: `${COURSE_SESSIONS_LABEL} · ${COURSE_MODE_DISPLAY}`,
     highlightLine: '',
-    overview: '',
+    overview: COURSE_OVERVIEW_DEFAULT,
     image: '',
     imageAlt: '',
     accentColor: 'ink',
     skillsGained: [],
     sessionPlan: [],
     sampleProjects: [],
-    batchTimings: [
-      { label: 'Weekend batch', schedule: 'Sat–Sun, 10:00 AM', mode: 'Online / Offline' },
-    ],
+    batchTimings: [],
     faqs: [],
     hidden: false,
     sortOrder: nextOrder,
@@ -64,6 +76,7 @@ export function AdminCourses({ courses, onChanged }: AdminCoursesProps) {
   const [form, setForm] = useState<CourseInput>(() => emptyCourse(courses.length));
   const [skillsText, setSkillsText] = useState('');
   const [confirmDeleteSlug, setConfirmDeleteSlug] = useState<string | null>(null);
+  const [confirmDeleteLegacy, setConfirmDeleteLegacy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [importing, setImporting] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -84,15 +97,21 @@ export function AdminCourses({ courses, onChanged }: AdminCoursesProps) {
       interest: course.interest,
       classRange: course.classRange,
       classes: course.classes,
-      sessionsLabel: course.sessionsLabel,
-      sessionCount: course.sessionCount,
-      durationLabel: course.durationLabel,
-      modeLabel: course.modeLabel,
-      feeLabel: course.feeLabel,
-      feeNote: course.feeNote,
-      outcomeSummary: course.outcomeSummary,
+      sessionsLabel: COURSE_SESSIONS_LABEL,
+      sessionCount: COURSE_SESSION_COUNT,
+      durationLabel: '',
+      modeLabel: COURSE_MODE_LABEL,
+      feeLabel: '',
+      feeNote: '',
+      outcomeSummary:
+        !course.outcomeSummary?.trim() || course.outcomeSummary.trim() === CONTACT_DETAILS_TEXT
+          ? `${COURSE_SESSIONS_LABEL} · ${COURSE_MODE_DISPLAY}`
+          : course.outcomeSummary,
       highlightLine: course.highlightLine,
-      overview: course.overview,
+      overview:
+        !course.overview?.trim() || course.overview.trim() === LEGACY_OVERVIEW_DEFAULT
+          ? COURSE_OVERVIEW_DEFAULT
+          : course.overview,
       image: course.image || '',
       imageAlt: course.imageAlt || '',
       accentColor: course.accentColor,
@@ -207,25 +226,71 @@ export function AdminCourses({ courses, onChanged }: AdminCoursesProps) {
     }
   };
 
+  const legacyCount = courses.filter((c) => isLegacyCourse(c)).length;
+  const visibleLegacyCount = courses.filter((c) => isLegacyCourse(c) && !c.hidden).length;
+
+  const handleHideLegacy = async () => {
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const count = await hideLegacyCoursesAdmin();
+      await onChanged();
+      setFeedback({
+        type: 'ok',
+        text:
+          count > 0
+            ? `Hid ${count} old ${count === 1 ? 'course' : 'courses'} in Firestore without deleting them.`
+            : 'All old courses are already hidden.',
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'err',
+        text: formatReadableError(err),
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeleteLegacy = async () => {
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const count = await deleteLegacyCoursesAdmin();
+      setConfirmDeleteLegacy(false);
+      await onChanged();
+      setFeedback({
+        type: 'ok',
+        text:
+          count > 0
+            ? `Deleted ${count} old ${count === 1 ? 'course' : 'courses'} from Firestore. Enquiries and registrations were not touched.`
+            : 'No old courses found in Firestore.',
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'err',
+        text: formatReadableError(err),
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleImportDefaults = async () => {
     setImporting(true);
     setFeedback(null);
     try {
-      const { added, skipped } = await importDefaultCoursesAdmin();
+      const { added, updated, skipped, hiddenLegacy } = await importDefaultCoursesAdmin();
       await onChanged();
-      if (added === 0) {
-        setFeedback({
-          type: 'ok',
-          text: `All ${skipped} default courses are already in Firestore. No duplicates created.`,
-        });
-      } else {
-        setFeedback({
-          type: 'ok',
-          text: `Added ${added} published default ${added === 1 ? 'course' : 'courses'}${
-            skipped > 0 ? ` (skipped ${skipped} already present)` : ''
-          }.`,
-        });
-      }
+      const parts: string[] = [];
+      if (added > 0) parts.push(`Added ${added} new grade-grouped ${added === 1 ? 'course' : 'courses'}`);
+      else parts.push(`All ${skipped} grade-grouped courses are already in Firestore`);
+      if (updated > 0) parts.push(`updated ${updated} saved ${updated === 1 ? 'course' : 'courses'} to Sessions: 16 · Mode: Online & Offline`);
+      if (hiddenLegacy > 0) parts.push(`hid ${hiddenLegacy} old ${hiddenLegacy === 1 ? 'course' : 'courses'} (not deleted)`);
+      setFeedback({
+        type: 'ok',
+        text: `${parts.join('; ')}.`,
+      });
     } catch (err) {
       setFeedback({
         type: 'err',
@@ -242,10 +307,52 @@ export function AdminCourses({ courses, onChanged }: AdminCoursesProps) {
         <div>
           <h2 className="text-xl font-bold text-ink">Manage courses</h2>
           <p className="text-sm text-ink-muted">
-            Hidden courses are blocked from public reads by Firestore security rules.
+            Public pages group courses into Grade 1 &amp; 2, Grade 3–5, and Grade 6–9. Old courses are hidden on public pages and can be deleted safely without affecting enquiries or registrations.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3 shrink-0">
+          {visibleLegacyCount > 0 && (
+            <button
+              type="button"
+              disabled={busy || importing}
+              onClick={handleHideLegacy}
+              className="btn-secondary min-h-[44px]"
+            >
+              <EyeOff className="h-4 w-4" aria-hidden="true" />
+              <span>Hide old courses ({visibleLegacyCount})</span>
+            </button>
+          )}
+          {legacyCount > 0 &&
+            (confirmDeleteLegacy ? (
+              <div className="inline-flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={busy || importing}
+                  onClick={handleDeleteLegacy}
+                  className="min-h-[44px] px-4 rounded-xl bg-error text-white text-sm font-bold disabled:opacity-60"
+                >
+                  {busy ? 'Deleting...' : `Confirm delete (${legacyCount})`}
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setConfirmDeleteLegacy(false)}
+                  className="text-sm font-semibold text-ink-muted px-2"
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                disabled={busy || importing}
+                onClick={() => setConfirmDeleteLegacy(true)}
+                className="min-h-[44px] px-4 rounded-xl border border-error/40 text-error hover:bg-error/5 text-sm font-bold inline-flex items-center gap-2 disabled:opacity-60"
+              >
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                <span>Delete old courses ({legacyCount})</span>
+              </button>
+            ))}
           <button
             type="button"
             disabled={importing || busy}
@@ -253,7 +360,7 @@ export function AdminCourses({ courses, onChanged }: AdminCoursesProps) {
             className="btn-secondary min-h-[44px]"
           >
             <Download className="h-4 w-4" aria-hidden="true" />
-            <span>{importing ? 'Importing...' : 'Import default courses'}</span>
+            <span>{importing ? 'Syncing...' : 'Sync Grade 1–9 courses'}</span>
           </button>
           <button type="button" onClick={openNew} className="btn-primary min-h-[44px]">
             <Plus className="h-4 w-4" aria-hidden="true" />
@@ -343,18 +450,18 @@ export function AdminCourses({ courses, onChanged }: AdminCoursesProps) {
                 required
                 value={form.classRange}
                 onChange={(e) => setForm((p) => ({ ...p, classRange: e.target.value }))}
-                placeholder="Classes 4–8"
+                placeholder="Grade 3–5"
                 className="w-full min-h-[44px] px-3 rounded-lg border border-rule bg-surface text-ink"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-ink mb-1">Sessions label</label>
+              <label className="block text-sm font-semibold text-ink mb-1">Sessions</label>
               <input
                 required
                 value={form.sessionsLabel}
                 onChange={(e) => setForm((p) => ({ ...p, sessionsLabel: e.target.value }))}
-                placeholder="16 Sessions"
+                placeholder={COURSE_SESSIONS_LABEL}
                 className="w-full min-h-[44px] px-3 rounded-lg border border-rule bg-surface text-ink"
               />
             </div>
@@ -368,19 +475,9 @@ export function AdminCourses({ courses, onChanged }: AdminCoursesProps) {
                 max={200}
                 value={form.sessionCount}
                 onChange={(e) =>
-                  setForm((p) => ({ ...p, sessionCount: Number(e.target.value) || 1 }))
+                  setForm((p) => ({ ...p, sessionCount: Number(e.target.value) || COURSE_SESSION_COUNT }))
                 }
                 className="w-full min-h-[44px] px-3 rounded-lg border border-rule bg-surface text-ink tabular-nums"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-semibold text-ink mb-1">Class duration</label>
-              <input
-                required
-                value={form.durationLabel}
-                onChange={(e) => setForm((p) => ({ ...p, durationLabel: e.target.value }))}
-                className="w-full min-h-[44px] px-3 rounded-lg border border-rule bg-surface text-ink"
               />
             </div>
 
@@ -390,16 +487,17 @@ export function AdminCourses({ courses, onChanged }: AdminCoursesProps) {
                 required
                 value={form.modeLabel}
                 onChange={(e) => setForm((p) => ({ ...p, modeLabel: e.target.value }))}
+                placeholder={COURSE_MODE_LABEL}
                 className="w-full min-h-[44px] px-3 rounded-lg border border-rule bg-surface text-ink"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-ink mb-1">Fee label</label>
+              <label className="block text-sm font-semibold text-ink mb-1">Badge (optional)</label>
               <input
-                required
-                value={form.feeLabel}
-                onChange={(e) => setForm((p) => ({ ...p, feeLabel: e.target.value }))}
+                value={form.highlightLine}
+                onChange={(e) => setForm((p) => ({ ...p, highlightLine: e.target.value }))}
+                placeholder="Kit, Lab, Kit + Lab, or Robotics Lab"
                 className="w-full min-h-[44px] px-3 rounded-lg border border-rule bg-surface text-ink"
               />
             </div>
@@ -529,41 +627,68 @@ export function AdminCourses({ courses, onChanged }: AdminCoursesProps) {
 
       {courses.length === 0 ? (
         <div className="rounded-2xl bg-surface border border-rule p-10 text-center text-ink-muted">
-          No courses in Firestore yet. Click “Import default courses” to add Robotics, STEM, Vedic Maths, Python Coding, Design & Animation, and Web Development, or click “Add course”.
+          No courses in Firestore yet. Click “Sync Grade 1–9 courses” to save the new catalog to Firestore, or click “Add course”.
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {courses.map((course) => (
-            <article
-              key={course.slug}
-              className={`rounded-2xl border p-5 shadow-soft flex flex-col justify-between gap-4 ${
-                course.hidden
-                  ? 'bg-background border-rule opacity-80'
-                  : 'bg-surface border-rule'
-              }`}
-            >
-              <div>
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-xs font-semibold text-ink-muted tabular-nums">
-                      {course.interest} · {course.classRange} · {course.sessionsLabel}
-                    </p>
-                    <h3 className="mt-1 text-xl font-bold text-ink">{course.title}</h3>
+          {courses.map((course) => {
+            const legacy = isLegacyCourse(course);
+            const badges = getCourseBadges(course);
+            return (
+              <article
+                key={course.slug}
+                className={`rounded-2xl border p-5 shadow-soft flex flex-col justify-between gap-4 ${
+                  course.hidden || legacy
+                    ? 'bg-background border-rule opacity-80'
+                    : 'bg-surface border-rule'
+                }`}
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-semibold text-ink-muted tabular-nums">
+                        {course.classRange}
+                      </p>
+                      <div className="mt-1 flex flex-wrap items-center gap-2">
+                        <h3 className="text-xl font-bold text-ink">{course.title}</h3>
+                        {badges.map((badge) => (
+                          <span
+                            key={badge}
+                            className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[10px] font-bold uppercase tracking-wide ${getBadgeClassName(badge)}`}
+                          >
+                            {badge}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="flex flex-col items-end gap-1 shrink-0">
+                      <span
+                        className={`text-xs font-bold px-2.5 py-1 rounded-lg border ${
+                          course.hidden || legacy
+                            ? 'bg-tint text-ink-muted border-rule'
+                            : 'bg-success-tint text-success-dark border-success/40'
+                        }`}
+                      >
+                        {course.hidden ? 'Hidden' : legacy ? 'Hidden on site' : 'Visible'}
+                      </span>
+                      {legacy && (
+                        <span className="text-[10px] font-bold uppercase tracking-wide text-ink-muted">
+                          Old course
+                        </span>
+                      )}
+                    </div>
                   </div>
-                  <span
-                    className={`text-xs font-bold px-2.5 py-1 rounded-lg border shrink-0 ${
-                      course.hidden
-                        ? 'bg-tint text-ink-muted border-rule'
-                        : 'bg-success-tint text-success-dark border-success/40'
-                    }`}
-                  >
-                    {course.hidden ? 'Hidden' : 'Visible'}
-                  </span>
+                  <p className="mt-2 text-xs font-semibold text-ink-muted tabular-nums">
+                    {COURSE_SESSIONS_LABEL} · {COURSE_MODE_DISPLAY}
+                  </p>
+                  {course.outcomeSummary?.trim() &&
+                    course.outcomeSummary.trim() !== CONTACT_DETAILS_TEXT &&
+                    course.outcomeSummary.trim() !== `${COURSE_SESSIONS_LABEL} · ${COURSE_MODE_DISPLAY}` && (
+                      <p className="mt-1 text-sm text-ink-muted line-clamp-2">
+                        {course.outcomeSummary}
+                      </p>
+                    )}
                 </div>
-                <p className="mt-2 text-sm text-ink-muted line-clamp-2">
-                  {course.outcomeSummary}
-                </p>
-              </div>
 
               <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-rule">
                 <button
@@ -621,8 +746,9 @@ export function AdminCourses({ courses, onChanged }: AdminCoursesProps) {
                   </button>
                 )}
               </div>
-            </article>
-          ))}
+              </article>
+            );
+          })}
         </div>
       )}
     </div>
