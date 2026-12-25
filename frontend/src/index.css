@@ -1,0 +1,370 @@
+@import "tailwindcss";
+
+@theme {
+  /* Core Topper Shiksha light theme shared palette tokens */
+  --color-background: #FFFFFF;
+  --color-surface: #FFFFFF;
+  --color-tint: #F3F8FF;
+  --color-nav: #FFFFFF;
+  --color-rule: #D8E3F4;
+
+  --color-ink: #1F2A44; /* Body text only — never use as a background */
+  --color-ink-soft: #1D5FD1; /* Primary link/hover colour */
+  --color-ink-deep: #F3F8FF; /* Soft light tint backdrop */
+  --color-ink-muted: #4D5C78; /* 6.6:1 on #FFFFFF, 6.2:1 on #F3F8FF */
+  --color-on-accent: #1F2A44; /* Dark ink on #FF8A3D (6.08:1), #FFC93C (10.7:1), #2EC4B6 (6.57:1) */
+
+  /* Main brand colour: headings & links (#1D5FD1 = 5.82:1 on white) */
+  --color-primary: #1D5FD1;
+  --color-primary-hover: #174DB0;
+  --color-primary-tint: #EAF2FF;
+
+  /* Action button colour: #FF8A3D with #1F2A44 text (6.08:1) */
+  --color-button: #FF8A3D;
+  --color-button-hover: #F27929;
+
+  /* Sparing highlights: #2EC4B6 teal & #FFC93C sunny yellow */
+  --color-accent: #2EC4B6;
+  --color-accent-text: #0E7C72; /* Readable teal label on white/tint (~5.0:1) */
+  --color-accent-tint: #E6F8F6;
+  --color-accent-border: #A6E5DF;
+
+  /* Success / WhatsApp */
+  --color-success: #2EC4B6;
+  --color-success-dark: #0E7C72; /* High-contrast success text on light surfaces (~5.0:1) */
+  --color-success-hover: #25AE9F;
+  --color-success-light: #2EC4B6;
+  --color-success-tint: #E6F8F6;
+
+  /* Highlights & Error */
+  --color-highlight: #FFC93C;
+  --color-highlight-text: #7A5800; /* Accessible gold label on light surfaces (~5.9:1) */
+  --color-error: #C9353B; /* Accessible error on #FFFFFF (5.5:1) */
+
+  /* Colourful soft pastel per-course cards */
+  --color-course-robotics: #E8F8F5;
+  --color-course-robotics-border: #B8E6DF;
+  --color-course-stem: #ECF3FF;
+  --color-course-stem-border: #C3D9FF;
+  --color-course-vedic: #FFF8E3;
+  --color-course-vedic-border: #F5DE9A;
+  --color-course-python: #E9F7FB;
+  --color-course-python-border: #BCE2EC;
+  --color-course-design: #FFF0F3;
+  --color-course-design-border: #F7CCD5;
+  --color-course-web: #F2EFFF;
+  --color-course-web-border: #D2C7F7;
+
+  /* Alternate light section tokens */
+  --color-light-bg: #F3F8FF;
+  --color-light-surface: #FFFFFF;
+  --color-light-rule: #D8E3F4;
+  --color-light-ink: #1F2A44;
+  --color-light-muted: #4D5C78;
+
+  --font-heading: "Roboto", system-ui, sans-serif;
+  --font-body: "Roboto", system-ui, sans-serif;
+  --font-prose: "Mona Sans", sans-serif;
+}
+
+:root {
+  color-scheme: light;
+  --radius-control: 10px;
+  --radius-surface: 18px;
+  --shadow-soft: 0 8px 24px rgba(29, 95, 209, 0.08), 0 2px 6px rgba(31, 42, 68, 0.04);
+  --shadow-hover: 0 14px 32px rgba(29, 95, 209, 0.14), 0 4px 10px rgba(31, 42, 68, 0.06);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-body);
+    font-size: 16px;
+    background-color: var(--color-background);
+    color: var(--color-ink);
+    scroll-behavior: smooth;
+    overflow-x: clip;
+  }
+
+  body {
+    font-weight: 400;
+    font-size: 1rem;
+    line-height: 1.6;
+    background-color: var(--color-background);
+    color: var(--color-ink);
+    overflow-x: clip;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-heading);
+    font-weight: 700;
+    color: var(--color-primary);
+    text-wrap: balance;
+  }
+
+  input,
+  select,
+  textarea {
+    color-scheme: light;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: #5F6F8C;
+    opacity: 1;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* Unified pill CTA button styles matching the rounded-full outlined + filled reference */
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 46px;
+    padding: 0.625rem 1.75rem;
+    border-radius: 9999px;
+    background-color: var(--color-button);
+    background-image: linear-gradient(
+      120deg,
+      rgba(255, 255, 255, 0.24) 0%,
+      rgba(255, 255, 255, 0.08) 28%,
+      rgba(255, 255, 255, 0) 48%
+    );
+    color: var(--color-on-accent);
+    font-family: var(--font-heading);
+    font-weight: 700;
+    font-size: 0.875rem;
+    line-height: 1.2;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgba(255, 138, 61, 0.30);
+    transition: background-color 150ms ease, box-shadow 150ms ease, transform 120ms ease, filter 150ms ease;
+  }
+
+  .btn-primary:hover {
+    background-color: var(--color-button-hover);
+    box-shadow: 0 10px 24px rgba(255, 138, 61, 0.40);
+    transform: translateY(-1px);
+  }
+
+  .btn-primary:active {
+    transform: scale(0.98);
+  }
+
+  .btn-primary:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 46px;
+    padding: 0.625rem 1.75rem;
+    border-radius: 9999px;
+    border: 2px solid var(--color-primary);
+    background-color: transparent;
+    color: var(--color-primary);
+    font-family: var(--font-heading);
+    font-weight: 700;
+    font-size: 0.875rem;
+    line-height: 1.2;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 120ms ease, box-shadow 150ms ease;
+  }
+
+  .btn-secondary:hover {
+    background-color: var(--color-primary-tint);
+    border-color: var(--color-primary-hover);
+    color: var(--color-primary-hover);
+    box-shadow: 0 6px 16px rgba(29, 95, 209, 0.14);
+    transform: translateY(-1px);
+  }
+
+  .btn-secondary:active {
+    transform: scale(0.98);
+  }
+
+  .btn-whatsapp {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 46px;
+    padding: 0.625rem 1.75rem;
+    border-radius: 9999px;
+    background-color: var(--color-success);
+    background-image: linear-gradient(
+      120deg,
+      rgba(255, 255, 255, 0.22) 0%,
+      rgba(255, 255, 255, 0.06) 28%,
+      rgba(255, 255, 255, 0) 48%
+    );
+    color: var(--color-on-accent);
+    font-family: var(--font-heading);
+    font-weight: 700;
+    font-size: 0.875rem;
+    line-height: 1.2;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgba(46, 196, 182, 0.30);
+    transition: background-color 150ms ease, box-shadow 150ms ease, transform 120ms ease;
+  }
+
+  .btn-whatsapp:hover {
+    background-color: var(--color-success-hover);
+    box-shadow: 0 10px 24px rgba(46, 196, 182, 0.38);
+    transform: translateY(-1px);
+  }
+
+  .btn-whatsapp:active {
+    transform: scale(0.98);
+  }
+
+  /* Mona Sans body paragraphs & descriptions on light backgrounds */
+  .body-copy {
+    font-family: var(--font-prose);
+    font-weight: 400;
+    color: #1A1A1A;
+    line-height: 1.5;
+    font-size: 16px;
+    text-align: left;
+  }
+
+  @media (min-width: 768px) {
+    .body-copy {
+      font-size: 18px;
+    }
+  }
+
+  /* Mona Sans short centered section introductions */
+  .section-intro {
+    font-family: var(--font-prose);
+    font-weight: 400;
+    color: #1A1A1A;
+    line-height: 1.5;
+    font-size: 20px;
+    max-width: 850px;
+    margin-left: auto;
+    margin-right: auto;
+    text-align: center;
+  }
+
+  @media (min-width: 768px) {
+    .section-intro {
+      font-size: 30px;
+    }
+  }
+}
+
+.shadow-soft {
+  box-shadow: var(--shadow-soft);
+}
+
+.shadow-soft-hover {
+  box-shadow: var(--shadow-hover);
+}
+
+.glow-accent {
+  box-shadow: 0 10px 26px rgba(46, 196, 182, 0.16);
+}
+
+.glow-primary {
+  box-shadow: 0 10px 28px rgba(29, 95, 209, 0.14);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes menuSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.menu-open-anim {
+  animation: menuSlideIn 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes floatGentle {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes stepReveal {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .badge-float-1 {
+    animation: floatGentle 4.2s ease-in-out infinite;
+  }
+  .badge-float-2 {
+    animation: floatGentle 4.8s ease-in-out 0.6s infinite;
+  }
+  .badge-float-3 {
+    animation: floatGentle 5.2s ease-in-out 1.2s infinite;
+  }
+  .reg-float-slow {
+    animation: floatGentle 6.5s ease-in-out infinite;
+  }
+  .reg-float-alt {
+    animation: floatGentle 7.8s ease-in-out 0.9s infinite;
+  }
+  .step-reveal {
+    animation: stepReveal 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

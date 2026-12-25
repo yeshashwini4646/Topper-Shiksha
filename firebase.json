@@ -17,6 +17,6 @@
   },
   "firestore": {
     "database": "ai-studio-toppersiksha-aa076dd5-c093-44e5-ab3f-15b0c230a3e1",
-    "rules": "firestore.rules"
+    "rules": "database/firestore.rules"
   }
 }
