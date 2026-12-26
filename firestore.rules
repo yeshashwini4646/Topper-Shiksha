@@ -1,0 +1,729 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global hardened helper primitives
+    // -------------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Strictly restrict admin access to verified accounts in the allowlist
+    // (keep in sync with ADMIN_EMAIL on the server).
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() in [
+          'yeshashwinin50@gmail.com',
+          'toppershikshafullstackwork@gmail.com'
+        ];
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn()
+        && request.auth.token.email is string
+        && request.auth.token.email_verified == true;
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidOptionalEmail(data, field, maxLen) {
+      return data[field] is string
+        && data[field].size() <= maxLen
+        && (data[field].size() == 0 || data[field].matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$'));
+    }
+
+    function isSafeImageUrl(val, maxLen) {
+      return val is string
+        && val.size() >= 1
+        && val.size() <= maxLen
+        && (val.matches('^https://.*') || val.matches('^/[^/].*'));
+    }
+
+    function isOptionalSafeImageUrl(data, field, maxLen) {
+      return !(field in data)
+        || (
+          data[field] is string
+          && data[field].size() <= maxLen
+          && (
+            data[field].size() == 0
+            || data[field].matches('^https://.*')
+            || data[field].matches('^/[^/].*')
+          )
+        );
+    }
+
+    function isValidArraySizeAndFirst(arr, maxLen, kind) {
+      return arr is list
+        && arr.size() <= maxLen
+        && (
+          arr.size() == 0
+          || (kind == 'string' && arr[0] is string)
+          || (kind == 'number' && arr[0] is number)
+          || (kind == 'map' && arr[0] is map)
+        );
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity validation blueprints (synced verbatim with firebase-blueprint.json)
+    // -------------------------------------------------------------------------
+    function isValidCourse(data) {
+      return data.keys().hasAll([
+          'slug', 'title', 'interest', 'classRange', 'classes',
+          'sessionsLabel', 'sessionCount', 'durationLabel', 'modeLabel',
+          'feeLabel', 'feeNote', 'outcomeSummary', 'highlightLine',
+          'overview', 'accentColor', 'skillsGained', 'sessionPlan',
+          'sampleProjects', 'batchTimings', 'faqs', 'hidden', 'sortOrder',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'slug', 'title', 'interest', 'classRange', 'classes',
+          'sessionsLabel', 'sessionCount', 'durationLabel', 'modeLabel',
+          'feeLabel', 'feeNote', 'outcomeSummary', 'highlightLine',
+          'overview', 'image', 'imageAlt', 'accentColor', 'skillsGained',
+          'sessionPlan', 'sampleProjects', 'batchTimings', 'faqs',
+          'hidden', 'sortOrder', 'createdAt', 'updatedAt'
+        ])
+        && isBoundedString(data.slug, 2, 80)
+        && data.slug.matches('^[a-z0-9-]+$')
+        && isBoundedString(data.title, 2, 100)
+        && data.interest in [
+          'Robotics & Electronics',
+          'Science & Maths',
+          'Coding & Web',
+          'Design & Creativity'
+        ]
+        && isBoundedString(data.classRange, 3, 40)
+        && isValidArraySizeAndFirst(data.classes, 12, 'number')
+        && isBoundedString(data.sessionsLabel, 1, 50)
+        && data.sessionCount is number && data.sessionCount >= 1 && data.sessionCount <= 200
+        && isBoundedString(data.durationLabel, 0, 60)
+        && isBoundedString(data.modeLabel, 1, 60)
+        && isBoundedString(data.feeLabel, 0, 60)
+        && isBoundedString(data.feeNote, 0, 300)
+        && isBoundedString(data.outcomeSummary, 2, 400)
+        && isBoundedString(data.highlightLine, 0, 200)
+        && isBoundedString(data.overview, 2, 2000)
+        && isOptionalSafeImageUrl(data, 'image', 500)
+        && isOptionalString(data, 'imageAlt', 200)
+        && data.accentColor in ['marigold', 'leaf', 'coral', 'ink']
+        && isValidArraySizeAndFirst(data.skillsGained, 20, 'string')
+        && isValidArraySizeAndFirst(data.sessionPlan, 25, 'map')
+        && isValidArraySizeAndFirst(data.sampleProjects, 12, 'map')
+        && isValidArraySizeAndFirst(data.batchTimings, 10, 'map')
+        && isValidArraySizeAndFirst(data.faqs, 15, 'map')
+        && data.hidden is bool
+        && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 10000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGalleryItem(data) {
+      return data.keys().hasAll([
+          'title', 'caption', 'category', 'type', 'src', 'alt',
+          'order', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'caption', 'category', 'type', 'src', 'storagePath',
+          'alt', 'showOnHome', 'order', 'createdAt', 'updatedAt'
+        ])
+        && isBoundedString(data.title, 1, 120)
+        && isBoundedString(data.caption, 0, 400)
+        && isBoundedString(data.category, 1, 60)
+        && data.type in ['photo', 'video']
+        && isSafeImageUrl(data.src, 1000)
+        && isOptionalString(data, 'storagePath', 300)
+        && isBoundedString(data.alt, 0, 250)
+        && (!('showOnHome' in data) || data.showOnHome is bool)
+        && data.order is number && data.order >= 0 && data.order <= 10000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTestimonial(data) {
+      return data.keys().hasAll([
+          'quote', 'author', 'role', 'course', 'city', 'type',
+          'approved', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'quote', 'author', 'role', 'course', 'city', 'type',
+          'image', 'imageAlt', 'rating', 'approved', 'createdAt', 'updatedAt'
+        ])
+        && isBoundedString(data.quote, 5, 800)
+        && isBoundedString(data.author, 2, 100)
+        && isBoundedString(data.role, 2, 100)
+        && isBoundedString(data.course, 2, 100)
+        && isBoundedString(data.city, 2, 80)
+        && data.type in ['parent', 'student']
+        && isOptionalSafeImageUrl(data, 'image', 500)
+        && isOptionalString(data, 'imageAlt', 200)
+        && (!('rating' in data) || (data.rating is number && data.rating >= 1 && data.rating <= 5))
+        && data.approved is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEnquiry(data) {
+      return data.keys().hasAll([
+          'childName', 'childClass', 'courseSlug', 'courseTitle',
+          'parentName', 'phone', 'email', 'preferredBatchTime',
+          'message', 'consent', 'status', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'childName', 'childClass', 'courseSlug', 'courseTitle', 'kitName',
+          'parentName', 'phone', 'phoneVerified', 'email', 'preferredBatchTime',
+          'message', 'consent', 'enquiryType', 'status', 'notes',
+          'registrationId', 'createdAt', 'updatedAt'
+        ])
+        && isBoundedString(data.childName, 2, 100)
+        && isBoundedString(data.childClass, 1, 20)
+        && isBoundedString(data.courseSlug, 2, 80)
+        && data.courseSlug.matches('^[a-z0-9-]+$')
+        && isBoundedString(data.courseTitle, 2, 120)
+        && isOptionalString(data, 'kitName', 120)
+        && isBoundedString(data.parentName, 2, 100)
+        && isBoundedString(data.phone, 10, 10)
+        && data.phone.matches('^[6-9][0-9]{9}$')
+        && (!('phoneVerified' in data) || data.phoneVerified is bool)
+        && isValidOptionalEmail(data, 'email', 160)
+        && isBoundedString(data.preferredBatchTime, 2, 120)
+        && isBoundedString(data.message, 0, 1000)
+        && data.consent is bool
+        && (!('enquiryType' in data) || data.enquiryType in ['General', 'Demo', 'Free trial'])
+        && data.status in ['New', 'Contacted', 'Enrolled', 'Closed']
+        && isBoundedString(data.notes, 0, 2000)
+        && isOptionalString(data, 'registrationId', 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRegistration(data) {
+      return data.keys().hasAll([
+          'childName', 'childClass', 'parentName', 'phone', 'email',
+          'courseSlug', 'courseTitle', 'batch', 'feeAmount', 'feeStatus',
+          'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'enquiryId', 'childName', 'childClass', 'parentName', 'phone',
+          'email', 'courseSlug', 'courseTitle', 'batch', 'feeAmount',
+          'feeStatus', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && isOptionalString(data, 'enquiryId', 128)
+        && isBoundedString(data.childName, 2, 100)
+        && isBoundedString(data.childClass, 1, 20)
+        && isBoundedString(data.parentName, 2, 100)
+        && isBoundedString(data.phone, 10, 10)
+        && data.phone.matches('^[6-9][0-9]{9}$')
+        && isValidOptionalEmail(data, 'email', 160)
+        && isBoundedString(data.courseSlug, 2, 80)
+        && data.courseSlug.matches('^[a-z0-9-]+$')
+        && isBoundedString(data.courseTitle, 2, 120)
+        && isBoundedString(data.batch, 1, 120)
+        && data.feeAmount is number && data.feeAmount >= 0 && data.feeAmount <= 1000000
+        && data.feeStatus in ['Pending', 'Partial', 'Paid']
+        && isBoundedString(data.notes, 0, 2000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVideo(data) {
+      return data.keys().hasAll([
+          'title', 'youtubeUrl', 'youtubeId', 'isShort',
+          'order', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'youtubeUrl', 'youtubeId', 'isShort',
+          'order', 'createdAt', 'updatedAt'
+        ])
+        && isBoundedString(data.title, 2, 120)
+        && isBoundedString(data.youtubeUrl, 10, 500)
+        && data.youtubeUrl.matches('^https://(www\\.|m\\.)?(youtube\\.com|youtu\\.be)/.*')
+        && data.youtubeId is string
+        && data.youtubeId.matches('^[a-zA-Z0-9_\\-]{11}$')
+        && data.isShort is bool
+        && data.order is number && data.order >= 0 && data.order <= 10000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidKitItem(data) {
+      return data.keys().hasAll([
+          'kind', 'title', 'badge', 'description', 'imageAlt',
+          'sampleImages', 'hidden', 'sortOrder', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'kind', 'title', 'badge', 'description', 'image', 'storagePath',
+          'imageAlt', 'sampleImages', 'sampleStoragePaths', 'hidden',
+          'featured', 'sortOrder', 'createdAt', 'updatedAt'
+        ])
+        && data.kind in ['kit', 'category']
+        && isBoundedString(data.title, 2, 100)
+        && isBoundedString(data.badge, 0, 40)
+        && isBoundedString(data.description, 0, 400)
+        && isOptionalSafeImageUrl(data, 'image', 1000)
+        && isOptionalString(data, 'storagePath', 300)
+        && isBoundedString(data.imageAlt, 0, 200)
+        && isValidArraySizeAndFirst(data.sampleImages, 6, 'string')
+        && (!('sampleStoragePaths' in data) || isValidArraySizeAndFirst(data.sampleStoragePaths, 6, 'string'))
+        && data.hidden is bool
+        && (!('featured' in data) || data.featured is bool)
+        && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 10000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSchoolRegistration(data) {
+      return data.keys().hasAll([
+          'schoolName', 'board', 'address', 'city', 'pincode',
+          'contactName', 'designation', 'phone', 'email',
+          'studentCount', 'classes', 'programs', 'message',
+          'status', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'schoolName', 'board', 'address', 'city', 'pincode',
+          'contactName', 'designation', 'phone', 'phoneVerified', 'email',
+          'studentCount', 'classes', 'programs', 'message',
+          'status', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && isBoundedString(data.schoolName, 2, 150)
+        && data.board in ['CBSE', 'ICSE', 'State', 'Other']
+        && isBoundedString(data.address, 5, 400)
+        && isBoundedString(data.city, 2, 100)
+        && isBoundedString(data.pincode, 6, 6)
+        && data.pincode.matches('^[1-9][0-9]{5}$')
+        && isBoundedString(data.contactName, 2, 100)
+        && isBoundedString(data.designation, 2, 100)
+        && isBoundedString(data.phone, 10, 10)
+        && data.phone.matches('^[6-9][0-9]{9}$')
+        && (!('phoneVerified' in data) || data.phoneVerified is bool)
+        && isBoundedString(data.email, 5, 160)
+        && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && data.studentCount is number && data.studentCount >= 1 && data.studentCount <= 50000
+        && data.classes is list
+        && data.classes.size() >= 1
+        && data.classes.size() <= 12
+        && data.classes[0] is number
+        && data.classes.hasOnly([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
+        && data.programs is list
+        && data.programs.size() >= 1
+        && data.programs.size() <= 20
+        && data.programs[0] is string
+        && data.programs[0].size() >= 1
+        && data.programs[0].size() <= 120
+        && isBoundedString(data.message, 0, 1000)
+        && data.status in ['New', 'Contacted', 'Confirmed', 'Rejected']
+        && isBoundedString(data.notes, 0, 2000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReviewVideo(data) {
+      return data.keys().hasAll([
+          'label', 'name', 'classLabel', 'quote', 'videoUrl',
+          'thumbnailUrl', 'hidden', 'sortOrder', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'label', 'name', 'classLabel', 'quote', 'videoUrl',
+          'videoStoragePath', 'thumbnailUrl', 'thumbnailStoragePath',
+          'hidden', 'sortOrder', 'createdAt', 'updatedAt'
+        ])
+        && data.label in ['Parent', 'Student', 'Principal']
+        && isBoundedString(data.name, 2, 100)
+        && isBoundedString(data.classLabel, 0, 40)
+        && isBoundedString(data.quote, 0, 300)
+        && isBoundedString(data.videoUrl, 10, 1000)
+        && data.videoUrl.matches('^https://.*')
+        && isOptionalString(data, 'videoStoragePath', 300)
+        && isOptionalSafeImageUrl(data, 'thumbnailUrl', 1000)
+        && isOptionalString(data, 'thumbnailStoragePath', 300)
+        && data.hidden is bool
+        && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 10000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTrainerRegistration(data) {
+      return data.keys().hasAll([
+          'fullName', 'phone', 'email', 'city', 'qualification',
+          'experienceYears', 'subjects', 'gradesPreferred', 'availability',
+          'resumeUrl', 'message', 'consent', 'status', 'notes',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'fullName', 'phone', 'email', 'city', 'qualification',
+          'experienceYears', 'subjects', 'gradesPreferred', 'availability',
+          'resumeUrl', 'message', 'consent', 'status', 'notes',
+          'createdAt', 'updatedAt'
+        ])
+        && isBoundedString(data.fullName, 2, 100)
+        && isBoundedString(data.phone, 10, 10)
+        && data.phone.matches('^[6-9][0-9]{9}$')
+        && isBoundedString(data.email, 5, 160)
+        && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && isBoundedString(data.city, 2, 100)
+        && isBoundedString(data.qualification, 2, 120)
+        && data.experienceYears is number
+        && data.experienceYears >= 0
+        && data.experienceYears <= 50
+        && data.subjects is list
+        && data.subjects.size() >= 1
+        && data.subjects.size() <= 35
+        && data.subjects[0] is string
+        && data.subjects[0].size() >= 1
+        && data.subjects[0].size() <= 120
+        && data.gradesPreferred is list
+        && data.gradesPreferred.size() >= 1
+        && data.gradesPreferred.size() <= 3
+        && data.gradesPreferred[0] is string
+        && data.gradesPreferred.hasOnly(['Grade 1 & 2', 'Grade 3–5', 'Grade 6–9'])
+        && data.availability in [
+          'Weekdays',
+          'Weekends',
+          'Both Weekdays & Weekends',
+          'Full-time',
+          'Part-time / Hourly'
+        ]
+        && data.resumeUrl is string
+        && data.resumeUrl.size() >= 12
+        && data.resumeUrl.size() <= 500
+        && data.resumeUrl.matches('^https://[^\\s]+\\.[^\\s]+$')
+        && isBoundedString(data.message, 0, 1000)
+        && data.consent is bool
+        && data.status in ['New', 'Contacted', 'Selected', 'Rejected']
+        && isBoundedString(data.notes, 0, 2000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // /courses/{courseId}
+    // Public: read visible courses only (hidden == false)
+    // Admin: full CRUD
+    // -------------------------------------------------------------------------
+    match /courses/{courseId} {
+      allow get: if isValidId(courseId) && (existing().hidden == false || isAdmin());
+      allow list: if resource.data.hidden == false || isAdmin();
+
+      allow create: if isAdmin()
+        && isValidId(courseId)
+        && isValidCourse(incoming())
+        && incoming().slug == courseId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(courseId)
+        && isValidCourse(incoming())
+        && incoming().slug == existing().slug
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'interest', 'classRange', 'classes', 'sessionsLabel',
+          'sessionCount', 'durationLabel', 'modeLabel', 'feeLabel', 'feeNote',
+          'outcomeSummary', 'highlightLine', 'overview', 'image', 'imageAlt',
+          'accentColor', 'skillsGained', 'sessionPlan', 'sampleProjects',
+          'batchTimings', 'faqs', 'hidden', 'sortOrder', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(courseId);
+    }
+
+    // -------------------------------------------------------------------------
+    // /gallery/{itemId}
+    // Public: read gallery items
+    // Admin: full CRUD
+    // -------------------------------------------------------------------------
+    match /gallery/{itemId} {
+      allow get: if isValidId(itemId);
+      allow list: if true;
+
+      allow create: if isAdmin()
+        && isValidId(itemId)
+        && isValidGalleryItem(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(itemId)
+        && isValidGalleryItem(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'caption', 'category', 'type', 'src', 'storagePath',
+          'alt', 'showOnHome', 'order', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(itemId);
+    }
+
+    // -------------------------------------------------------------------------
+    // /testimonials/{testimonialId}
+    // Public: read approved testimonials only (approved == true)
+    // Admin: full CRUD
+    // -------------------------------------------------------------------------
+    match /testimonials/{testimonialId} {
+      allow get: if isValidId(testimonialId) && (existing().approved == true || isAdmin());
+      allow list: if resource.data.approved == true || isAdmin();
+
+      allow create: if isAdmin()
+        && isValidId(testimonialId)
+        && isValidTestimonial(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(testimonialId)
+        && isValidTestimonial(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'quote', 'author', 'role', 'course', 'city', 'type',
+          'image', 'imageAlt', 'rating', 'approved', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(testimonialId);
+    }
+
+    // -------------------------------------------------------------------------
+    // /enquiries/{enquiryId}
+    // Public: create ONLY (strictly validated; never read, update, or delete)
+    // Admin: read, update, delete
+    // -------------------------------------------------------------------------
+    match /enquiries/{enquiryId} {
+      allow get: if isValidId(enquiryId) && isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isValidId(enquiryId)
+        && isValidEnquiry(incoming())
+        && !('phoneVerified' in incoming())
+        && incoming().status == 'New'
+        && incoming().notes == ''
+        && !('registrationId' in incoming())
+        && incoming().consent == true
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(enquiryId)
+        && isValidEnquiry(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'notes', 'registrationId', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(enquiryId);
+    }
+
+    // -------------------------------------------------------------------------
+    // /registrations/{registrationId}
+    // Strictly Admin-only (contains parent & student PII)
+    // -------------------------------------------------------------------------
+    match /registrations/{registrationId} {
+      allow get: if isValidId(registrationId) && isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isAdmin()
+        && isValidId(registrationId)
+        && isValidRegistration(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(registrationId)
+        && isValidRegistration(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'childName', 'childClass', 'parentName', 'phone', 'email',
+          'courseSlug', 'courseTitle', 'batch', 'feeAmount', 'feeStatus',
+          'notes', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(registrationId);
+    }
+
+    // -------------------------------------------------------------------------
+    // /videos/{videoDocId}
+    // Public: read YouTube videos
+    // Admin: full CRUD
+    // -------------------------------------------------------------------------
+    match /videos/{videoDocId} {
+      allow get: if isValidId(videoDocId);
+      allow list: if true;
+
+      allow create: if isAdmin()
+        && isValidId(videoDocId)
+        && isValidVideo(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(videoDocId)
+        && isValidVideo(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'youtubeUrl', 'youtubeId', 'isShort', 'order', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(videoDocId);
+    }
+
+    // -------------------------------------------------------------------------
+    // /kits/{kitId}
+    // Public: read visible robotics kits and category tiles only (hidden == false)
+    // Admin: full CRUD
+    // -------------------------------------------------------------------------
+    match /kits/{kitId} {
+      allow get: if isValidId(kitId) && (existing().hidden == false || isAdmin());
+      allow list: if resource.data.hidden == false || isAdmin();
+
+      allow create: if isAdmin()
+        && isValidId(kitId)
+        && isValidKitItem(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(kitId)
+        && isValidKitItem(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'kind', 'title', 'badge', 'description', 'image', 'storagePath',
+          'imageAlt', 'sampleImages', 'sampleStoragePaths', 'hidden',
+          'featured', 'sortOrder', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(kitId);
+    }
+
+    // -------------------------------------------------------------------------
+    // /schoolRegistrations/{registrationId}
+    // Public: create ONLY (strictly validated; never read, update, or delete)
+    // Verified School: read ONLY its own Confirmed record (no write/delete)
+    // Admin: read, update (status/notes), delete
+    // -------------------------------------------------------------------------
+    match /schoolRegistrations/{registrationId} {
+      allow get: if isValidId(registrationId) && (
+        isAdmin()
+        || (
+          isVerifiedUser()
+          && existing().status == 'Confirmed'
+          && existing().email == request.auth.token.email
+        )
+      );
+      allow list: if isAdmin() || (
+        isVerifiedUser()
+        && resource.data.status == 'Confirmed'
+        && resource.data.email == request.auth.token.email
+      );
+
+      allow create: if isValidId(registrationId)
+        && isValidSchoolRegistration(incoming())
+        && !('phoneVerified' in incoming())
+        && incoming().status == 'New'
+        && incoming().notes == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(registrationId)
+        && isValidSchoolRegistration(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'notes', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(registrationId);
+    }
+
+    // -------------------------------------------------------------------------
+    // /reviewVideos/{reviewVideoId}
+    // Public: read visible review video cards only (hidden == false)
+    // Admin: full CRUD
+    // -------------------------------------------------------------------------
+    match /reviewVideos/{reviewVideoId} {
+      allow get: if isValidId(reviewVideoId) && (existing().hidden == false || isAdmin());
+      allow list: if resource.data.hidden == false || isAdmin();
+
+      allow create: if isAdmin()
+        && isValidId(reviewVideoId)
+        && isValidReviewVideo(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(reviewVideoId)
+        && isValidReviewVideo(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'label', 'name', 'classLabel', 'quote', 'videoUrl',
+          'videoStoragePath', 'thumbnailUrl', 'thumbnailStoragePath',
+          'hidden', 'sortOrder', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(reviewVideoId);
+    }
+
+    // -------------------------------------------------------------------------
+    // /trainerRegistrations/{registrationId}
+    // Public: create ONLY (strictly validated; never read, update, or delete)
+    // Admin: read, update (status/notes), delete
+    // -------------------------------------------------------------------------
+    match /trainerRegistrations/{registrationId} {
+      allow get: if isValidId(registrationId) && isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isValidId(registrationId)
+        && isValidTrainerRegistration(incoming())
+        && incoming().consent == true
+        && incoming().status == 'New'
+        && incoming().notes == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(registrationId)
+        && isValidTrainerRegistration(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'notes', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(registrationId);
+    }
+  }
+}
